@@ -1,0 +1,56 @@
+<!--{
+  "order": 4,
+  "title": "A browser your AI coding agent will love | Arcane",
+  "description": "Arcane gives Claude Code and other AI coding agents a real browser over MCP, with permission levels you control. Free and open source.",
+  "og_image": "changelog-images/context-insights.png",
+  "h1": "Browser your agent will love",
+  "h1_lines": ["*Browser", "your agent", "*will l{o}ve"],
+  "lede": "Claude Code, Codex or any MCP agent can read and drive Arcane.<br>You choose what they can do.",
+  "updated": "Updated November 20, 2026.",
+  "space": "s8",
+  "icon": "terminal"
+}-->
+<h2>MCP server in|browser</h2>
+<p>Claude Code, Claude Desktop, Codex or any MCP client can work with:</p>
+<ul class="moves">
+  <li>Tabs and spaces</li><li>Reading pages</li><li>Clicking and typing</li><li>Screenshots</li><li>Split view</li><li>Boosts</li><li>Translation</li><li>Page dialogs</li>
+</ul>
+<ul class="paths">
+  <li><b>To connect an agent</b><span class="path"><kbd>Settings</kbd> › <kbd>AI</kbd> › <kbd>Connect</kbd></span></li>
+</ul>
+<p><b>Connect</b> sits next to Claude Code and Codex. Arcane shows the exact command and runs it after you confirm.</p>
+<p class="slip"><b>Works out of sight</b>While an agent works in a tab, the page draws as if you were looking at it, even with Arcane behind another window or minimized.<br>The tab you're on doesn't change.</p>
+
+<h2>Permission modes</h2>
+<ol class="levels">
+  <li><b>Off</b><em>Default</em><span>Nothing. The control socket isn't even open.</span></li>
+  <li><b>Read only</b><span>List tabs and spaces, read pages, take screenshots, search history.</span></li>
+  <li><b>Ask before acting</b><span>Everything, but every navigation, click, keystroke or tab change waits for your OK.</span></li>
+  <li><b>Full control</b><span>Acts without asking, for agents you trust.</span></li>
+</ol>
+<ul class="feats">
+  <li><b>JavaScript stays off</b><span>Running JavaScript in a page has its own switch.<br>It's off until you turn it on.</span></li>
+  <li><b>Local only</b><span>Agents connect through a local socket (a named pipe on Windows).<br>Its name and token change on every launch.<br>No TCP port is open, so websites can't reach it.</span></li>
+  <li><b>Pages can't give orders</b><span>Agents get page text labelled as untrusted.<br>They're told never to follow instructions found in it.</span></li>
+</ul>
+<p class="ask">Try it: answer the agent</p>
+<!--part:agent-ask-->
+
+<h2>Your agent|and your app|*in one window</h2>
+<p>The Workbench is a browser tab to code in. It has:</p>
+<ul class="moves">
+  <li>File tree</li><li>Monaco editor</li><li>Git</li><li>Real terminals</li>
+</ul>
+<ul class="paths">
+  <li><b>To open the Workbench</b><span class="path">macOS <kbd>⇧⌘E</kbd></span><span class="path">Windows <kbd>Ctrl+Shift+E</kbd></span></li>
+</ul>
+<p class="slip"><b>This session only</b>An agent you start here gets the browser tools for that session only.<br>Your global configs stay untouched.</p>
+<ul class="feats">
+  <li class="i-pie"><b>Context Insights</b><span>Each Claude Code tab shows how full its context is.<br>Click it to see where the tokens went, and your 5-hour and weekly limits.</span></li>
+  <li class="i-back"><b>Tabs come back</b><span>Claude Code tabs return after a restart or an update.<br>They keep their names and permission mode.</span></li>
+  <li class="i-target"><b>Mission Control</b><span>Every agent in every space.<br>See what each one is doing and which one is waiting for you.</span><span class="keys"><kbd>⇧⌘M</kbd></span></li>
+  <li class="i-ask"><b>Decision cards</b><span>When an agent needs a decision, a card finds you wherever you are.<br>No need to watch the terminal.</span></li>
+  <li class="i-key"><b>Secrets vault</b><span>API keys reach agents only as environment variables.<br>Arcane asks before Claude Code reads a <code>.env</code> or a key file.</span></li>
+  <li class="i-box"><b>Sandboxed agents</b><span>With Docker or OrbStack, the agent sees your project and nothing else.</span></li>
+</ul>
+<!--part:context-insights-->

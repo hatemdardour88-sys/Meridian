@@ -1,0 +1,464 @@
+/* Meridian Studio — reads an agent session's record (Claude Code's transcript, JSONL, one event per
+ * line; the other agents' own records go through an adapter into the same events) into what the
+ * Studio chat shows: turns (the person's message, then Claude's text and steps in order), the
+ * files the session created or changed, the pictures it took, and the plan it is following.
+ * Pure: no DOM, no `window.workbench`; unknown or broken lines are skipped. Node tests require it.
+ */
+(function (root) {
+  'use strict';
+
+  const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
+  const PAGE_EXT = /\.(html?|pdf)$/i;
+  const MAX_SHOTS = 8;
+
+  function newModel() {
+    return { turns: [], files: new Map(), shots: [], plan: null, sessionId: '', pending: new Map(), seen: new Set(), title: '' };
+  }
+
+  // A user message that is the person's own words (not a command's output, a hook's note or a
+  // tool's result).
+  function promptText(msg) {
+    const c = msg?.content;
+    let text = '';
+    if (typeof c === 'string') text = c;
+    else if (Array.isArray(c)) {
+      if (c.some((b) => b?.type === 'tool_result')) return '';
+      text = c.filter((b) => b?.type === 'text').map((b) => b.text || '').join('\n');
+    }
+    text = String(text).trim();
+    // Studio's rules in front of an agent's first message (studio-agents.js): not the person's words.
+    text = text.replace(/^<meridian-studio>[\s\S]*?<\/meridian-studio>\s*/, '').trim();
+    if (!text) return '';
+    if (/^<(command-name|command-message|command-args|local-command-stdout|local-command-stderr|system-reminder|bash-input|bash-stdout|user-memory-input)/.test(text)) return '';
+    if (/^Caveat: The messages below were generated/.test(text)) return '';
+    if (/^\[Request interrupted/.test(text)) return '';
+    return text;
+  }
+
+  function inside(path, rootDir) {
+    if (!path || !rootDir) return '';
+    const p = String(path), r = String(rootDir).replace(/\/+$/, '');
+    if (p === r || !p.startsWith(r + '/')) return '';
+    const rel = p.slice(r.length + 1);
+    return rel.split('/').includes('..') ? '' : rel;
+  }
+
+  function resultText(block) {
+    const c = block?.content;
+    if (typeof c === 'string') return c;
+    if (Array.isArray(c)) return c.filter((x) => x?.type === 'text').map((x) => x.text || '').join('\n');
+    return '';
+  }
+
+  // The name Claude gave a screenshot (its file or title), if any: «before.png», «после правки».
+  function shotName(input) {
+    for (const k of ['name', 'filename', 'file_path', 'path', 'savePath', 'title']) if (typeof input?.[k] === 'string' && input[k]) return input[k].split('/').pop().slice(0, 80);
+    return '';
+  }
+
+  function resultImages(block) {
+    const c = block?.content;
+    if (!Array.isArray(c)) return [];
+    return c.filter((x) => x?.type === 'image' && x.source?.type === 'base64' && /^image\/(png|jpeg|gif|webp)$/.test(x.source.media_type || '') && typeof x.source.data === 'string')
+      .map((x) => `data:${x.source.media_type};base64,${x.source.data}`);
+  }
+
+  function lastTurn(m) {
+    if (!m.turns.length) m.turns.push({ prompt: '', at: 0, items: [] });
+    return m.turns[m.turns.length - 1];
+  }
+
+  // Adds the lines of `text` (whole lines) to the model `m`; returns true if anything changed.
+  // `format`: whose record it is ("claude", the default, or an adapter's: "codex", "opencode"…).
+  function feed(m, text, { root: rootDir = '', format = 'claude' } = {}) {
+    let changed = false;
+    const adapt = format && format !== 'claude' ? ADAPTERS[format] : null;
+    if (format && format !== 'claude' && !adapt) return false;
+    if (adapt && !m.adapt) m.adapt = { calls: new Map(), cwd: '' };
+    for (const line of String(text || '').split('\n')) {
+      if (!line.trim()) continue;
+      let raw;
+      try { raw = JSON.parse(line); } catch { continue; }
+      if (!raw || typeof raw !== 'object') continue;
+      for (const ev of adapt ? adapt(raw, m.adapt) : [raw]) if (feedEvent(m, ev, rootDir)) changed = true;
+    }
+    return changed;
+  }
+
+  // One event (Claude Code's shape) into the model; true if anything changed.
+  function feedEvent(m, ev, rootDir) {
+    let changed = false;
+    {
+      if (!ev || typeof ev !== 'object') return false;
+      if (ev.isSidechain) return false; // a helper's own work: its parent's step says it
+      if (ev.uuid) { if (m.seen.has(ev.uuid)) return false; m.seen.add(ev.uuid); }
+      if (typeof ev.sessionId === 'string' && ev.sessionId) m.sessionId = ev.sessionId;
+      if (ev.type === 'summary' && typeof ev.summary === 'string') { m.title = ev.summary; return true; }
+      if (ev.type === 'custom-title' && typeof ev.customTitle === 'string') { m.title = ev.customTitle; return true; }
+      // The model another agent answered with (an adapter's): what the switcher says.
+      // Gemini went back to a message of the person's: it and what followed are gone.
+      if (ev.type === 'meridian-rewind') {
+        const i = m.turns.findIndex((t) => t.uuid && t.uuid === ev.to);
+        if (i < 0) return false;
+        m.turns.splice(i);
+        return true;
+      }
+      if (ev.type === 'meridian-llm' && typeof ev.model === 'string') { const was = m.llm; m.llm = ev.model; return was !== m.llm; }
+      const at = Date.parse(ev.timestamp || '') || 0;
+      const msg = ev.message;
+      if (ev.type === 'user' && msg) {
+        if (ev.isMeta) return false;
+        const prompt = promptText(msg);
+        if (prompt) {
+          m.turns.push({ prompt, at, items: [], uuid: ev.uuid || '' });
+          return true;
+        }
+        if (Array.isArray(msg.content)) {
+          for (const b of msg.content) {
+            if (b?.type !== 'tool_result') continue;
+            const step = m.pending.get(b.tool_use_id);
+            if (!step) continue;
+            m.pending.delete(b.tool_use_id);
+            const out = resultText(b);
+            if (!b.is_error && !step.place) step.place = placeIn(step.tool, out);
+            // A server Claude checked is up (curl http://localhost:5173 answered): that's the app.
+            if (!b.is_error && !step.place && step.tool === 'Bash' && typeof step.input.command === 'string') {
+              const c = step.input.command.match(/\b(?:curl|wget|open)\b[^|;&]*?(https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d{2,5})?\/?[^\s'"|;&]*)/);
+              if (c && !/Connection refused|Failed to connect|couldn't connect/i.test(out)) step.place = c[1];
+            }
+            step.state = b.is_error ? (/doesn't want to proceed|was rejected|denied|not allowed/i.test(out) ? 'denied' : 'error') : 'ok';
+            step.endedAt = at;
+            if (!b.is_error) {
+              const shotTool = /screenshot|snapshot|capture/i.test(step.tool);
+              for (const src of shotTool ? resultImages(b) : []) {
+                m.shots.push({ src, step: step.id, at, label: step.label || shotName(step.input) });
+                if (m.shots.length > MAX_SHOTS) m.shots.shift();
+              }
+              // A file counts once the tool changed it.
+              if (step.file) {
+                const prev = m.files.get(step.file.rel);
+                const prev2 = m.files.get(step.file.key);
+                m.files.set(step.file.key, { key: step.file.key, rel: step.file.rel, abs: step.file.abs, outside: !step.file.rel, created: prev2 ? prev2.created : step.file.created, at, image: IMAGE_EXT.test(step.file.abs), page: PAGE_EXT.test(step.file.abs), times: (prev2?.times || 0) + 1 });
+              }
+            }
+            changed = true;
+          }
+        }
+        return changed;
+      }
+      // The model that answered (claude-sonnet-…): what the model picker says.
+      if (ev.type === 'assistant' && msg && typeof msg.model === 'string' && /^claude-/.test(msg.model)) m.llm = msg.model;
+      if (ev.type === 'assistant' && msg && Array.isArray(msg.content)) {
+        const turn = lastTurn(m);
+        for (const b of msg.content) {
+          if (b?.type === 'text' && String(b.text || '').trim()) {
+            turn.items.push({ type: 'text', text: String(b.text).trim(), at });
+            changed = true;
+          } else if (b?.type === 'tool_use' && b.id) {
+            const input = b.input && typeof b.input === 'object' ? b.input : {};
+            const step = { type: 'step', id: b.id, tool: String(b.name || ''), input, state: 'running', at };
+            // Claude's Figma file: what it works in, beside Studio.
+            if (/figma/i.test(step.tool) && typeof input.fileKey === 'string' && /^[A-Za-z0-9]{6,64}$/.test(input.fileKey)) step.place = `https://www.figma.com/design/${input.fileKey}/`;
+            const path = input.file_path || input.notebook_path;
+            if (/^(Write|Edit|MultiEdit|NotebookEdit)$/.test(step.tool) && typeof path === 'string') {
+              // Every file it made or changed, in the folder or not (outside: no preview of its text).
+              const rel = inside(path, rootDir);
+              if (path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path)) step.file = { key: rel || path, rel, abs: path, created: step.tool === 'Write' };
+            }
+            if (step.tool === 'TodoWrite' && Array.isArray(input.todos)) {
+              m.plan = input.todos.filter((t) => t && typeof t.content === 'string')
+                .map((t) => ({ text: t.content, active: t.activeForm || t.content, status: t.status || 'pending' }));
+            }
+            m.pending.set(b.id, step);
+            // Steps that follow each other go in one list.
+            const prev = turn.items[turn.items.length - 1];
+            if (prev?.type === 'steps') prev.steps.push(step);
+            else turn.items.push({ type: 'steps', steps: [step], at });
+            changed = true;
+          }
+        }
+      }
+    }
+    return changed;
+  }
+
+  // ---------------------------------------------------------------- the other agents' records
+  // Each adapter turns one line of an agent's own record into Claude Code's events (user / assistant
+  // messages, tool_use and tool_result blocks), its tools named as Claude's where they do the same
+  // (a shell command is Bash, a new file Write, a changed one Edit, the plan TodoWrite) so the chat,
+  // the files and the plain words work alike. `st` is the adapter's own state for the session.
+
+  const iso = (t) => (typeof t === 'number' ? new Date(t).toISOString() : String(t || ''));
+  const U = (uuid, at, text) => ({ type: 'user', uuid, timestamp: iso(at), message: { role: 'user', content: String(text || '') } });
+  const A = (uuid, at, blocks) => ({ type: 'assistant', uuid, timestamp: iso(at), message: { role: 'assistant', content: blocks } });
+  const R = (uuid, at, id, out, error) => ({ type: 'user', uuid, timestamp: iso(at), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: typeof out === 'string' ? out : JSON.stringify(out ?? ''), is_error: !!error }] } });
+  const LLM = (model) => ({ type: 'meridian-llm', model: String(model || '') });
+
+  // A path as the agent wrote it, absolute (relative ones are in the folder it works in).
+  function abs(p, st) {
+    if (typeof p !== 'string' || !p) return '';
+    if (p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p)) return p;
+    return st.cwd ? `${st.cwd.replace(/\/+$/, '')}/${p.replace(/^\.\//, '')}` : '';
+  }
+
+  // The files an apply_patch (Codex) adds or changes: the first, and whether it is new.
+  function patchFile(patch) {
+    const m = /\*\*\* (Add|Update) File: (.+)/.exec(String(patch || ''));
+    return m ? { path: m[2].trim(), created: m[1] === 'Add' } : null;
+  }
+
+  // An agent's tool as Claude's: {name, input}.
+  function asClaudeTool(name, args, st) {
+    const a = args && typeof args === 'object' ? args : {};
+    const n = String(name || '');
+    const file = abs(a.file_path || a.filePath || a.absolute_path || a.path || '', st);
+    const cmd = Array.isArray(a.command) ? a.command.join(' ') : a.command ?? a.cmd;
+    // Meridian's browser tools, however the agent prefixes them (meridian__x, meridian_x, mcp__meridian__x).
+    const mcp = /^(?:mcp__)?(meridian|figma)(?:__|_|\.)(.+)$/i.exec(n);
+    if (mcp) return { name: `mcp__${mcp[1].toLowerCase()}__${mcp[2]}`, input: a };
+    if (/^(exec_command|shell|local_shell|bash|run_shell_command|shell_command|run_terminal_cmd)$/i.test(n)) return { name: 'Bash', input: { command: String(cmd ?? ''), description: a.description || '' } };
+    if (/^(apply_patch)$/i.test(n)) {
+      const f = patchFile(typeof args === 'string' ? args : a.input || a.patch);
+      return f ? { name: f.created ? 'Write' : 'Edit', input: { file_path: abs(f.path, st) } } : { name: 'Edit', input: {} };
+    }
+    if (/^(write_file|write|create|create_file)$/i.test(n)) return { name: 'Write', input: { file_path: file } };
+    if (/^(replace|edit|edit_file|str_replace|str_replace_editor|multiedit|patch)$/i.test(n)) return { name: 'Edit', input: { file_path: file } };
+    if (/^(read_file|read|view|read_many_files)$/i.test(n)) return { name: 'Read', input: { file_path: file } };
+    if (/^(web_fetch|webfetch|fetch)$/i.test(n)) return { name: 'WebFetch', input: { url: a.url || (String(a.prompt || '').match(/https?:\/\/\S+/) || [''])[0] } };
+    if (/^(google_web_search|web_search|websearch)$/i.test(n)) return { name: 'WebSearch', input: { query: a.query || '' } };
+    if (/^(update_plan|write_todos|todo_write|todowrite|update_todo)$/i.test(n)) {
+      const list = Array.isArray(a.plan) ? a.plan : Array.isArray(a.todos) ? a.todos : [];
+      return { name: 'TodoWrite', input: { todos: list.map((t) => ({ content: String(t?.step || t?.content || t?.description || ''), status: t?.status === 'cancelled' ? 'completed' : String(t?.status || 'pending') })).filter((t) => t.content) } };
+    }
+    if (/^(glob|list_directory|ls|grep|search_file_content|find)$/i.test(n)) return { name: /grep|search/i.test(n) ? 'Grep' : 'Glob', input: { pattern: a.pattern || a.path || '' } };
+    return { name: n, input: a };
+  }
+
+  function step(st, uuid, at, id, name, args) {
+    const t = asClaudeTool(name, args, st);
+    return A(uuid, at, [{ type: 'tool_use', id, name: t.name, input: t.input }]);
+  }
+
+  // The person's words, not what the agent puts in front of them (its environment, its AGENTS.md).
+  const NOT_THE_PERSON = /^\s*(<environment_context>|<user_instructions>|<permissions instructions>|<developer|# AGENTS\.md instructions|<INSTRUCTIONS>)/;
+
+  const ADAPTERS = {
+    // Codex: rollout-*.jsonl, {type: session_meta | turn_context | response_item | event_msg, payload}.
+    codex(e, st) {
+      const p = e.payload && typeof e.payload === 'object' ? e.payload : {};
+      const at = e.timestamp;
+      const id = `${e.timestamp || ''}|${e.ordinal ?? ''}|${p.id || p.call_id || ''}|${p.type || e.type}`;
+      if (e.type === 'session_meta') { st.cwd = String(p.cwd || ''); return [{ type: 'meta', sessionId: String(p.id || p.session_id || '') }]; }
+      if (e.type === 'turn_context') return p.model ? [LLM(p.model)] : [];
+      if (e.type !== 'response_item') return [];
+      if (p.type === 'message' && Array.isArray(p.content)) {
+        const text = p.content.filter((c) => c?.type === 'input_text' || c?.type === 'output_text' || c?.type === 'text').map((c) => c.text || '').join('\n');
+        if (p.role === 'user') return text.trim() && !NOT_THE_PERSON.test(text) ? [U(id, at, text)] : [];
+        if (p.role === 'assistant') return text.trim() ? [A(id, at, [{ type: 'text', text }])] : [];
+        return [];
+      }
+      if (p.type === 'function_call' || p.type === 'custom_tool_call' || p.type === 'local_shell_call') {
+        let args = p.arguments ?? p.input ?? p.action;
+        if (typeof args === 'string' && p.type === 'function_call') { try { args = JSON.parse(args); } catch {} }
+        const name = p.type === 'local_shell_call' ? 'local_shell' : p.name;
+        return [step(st, id, at, String(p.call_id || p.id), name, args)];
+      }
+      if (p.type === 'function_call_output' || p.type === 'custom_tool_call_output') {
+        const out = typeof p.output === 'string' ? p.output : p.output?.content ?? p.output;
+        const failed = /^Process exited with code [1-9]|\bexited with code [1-9]|^error:/im.test(String(out || '').slice(0, 400));
+        return [R(id, at, String(p.call_id), out, failed)];
+      }
+      return [];
+    },
+    // Gemini CLI (and Qwen Code before its own format): session-*.jsonl, a header, then messages that
+    // may be written again with the same id as their tools finish.
+    gemini(e, st) {
+      if (e.kind && e.sessionId && !e.type) return [{ type: 'meta', sessionId: e.sessionId }];
+      if (typeof e.$rewindTo === 'string') return [{ type: 'meridian-rewind', to: `${e.$rewindTo}|u` }];
+      if (!e.id || !e.type) return [];
+      const at = e.timestamp;
+      if (e.type === 'user') {
+        const text = Array.isArray(e.content) ? e.content.map((c) => c?.text || '').join('\n') : String(e.content || '');
+        return text.trim() ? [U(`${e.id}|u`, at, text)] : [];
+      }
+      if (e.type !== 'gemini') return [];
+      const out = [];
+      if (e.model) out.push(LLM(e.model));
+      for (const c of Array.isArray(e.toolCalls) ? e.toolCalls : []) {
+        if (!c?.id) continue;
+        out.push(step(st, `${e.id}|t|${c.id}`, c.timestamp || at, `${e.id}:${c.id}`, c.name, c.args));
+        if (c.status === 'success' || c.status === 'error' || c.status === 'cancelled') {
+          const r = Array.isArray(c.result) ? c.result.map((x) => x?.functionResponse?.response?.output ?? x?.functionResponse?.response?.error ?? '').join('\n') : c.resultDisplay;
+          out.push(R(`${e.id}|r|${c.id}`, at, `${e.id}:${c.id}`, r || '', c.status !== 'success'));
+        }
+      }
+      const text = typeof e.content === 'string' ? e.content : Array.isArray(e.content) ? e.content.map((c) => c?.text || '').join('\n') : '';
+      if (text.trim()) out.push(A(`${e.id}|text`, at, [{ type: 'text', text }]));
+      return out;
+    },
+    // Qwen Code: chats/*.jsonl, {type: user | assistant | tool_result, message: {parts}}.
+    qwen(e, st) {
+      if (typeof e.cwd === 'string' && e.cwd) st.cwd = e.cwd;
+      const parts = Array.isArray(e.message?.parts) ? e.message.parts : [];
+      const at = e.timestamp;
+      const id = String(e.uuid || '');
+      if (!id) return [];
+      if (e.type === 'user') {
+        const text = parts.map((x) => x?.text || '').join('\n');
+        return text.trim() ? [U(id, at, text)] : [];
+      }
+      if (e.type === 'assistant') {
+        const out = e.model ? [LLM(e.model)] : [];
+        parts.forEach((x, i) => {
+          if (x?.functionCall) out.push(step(st, `${id}|${i}`, at, String(x.functionCall.id || `${id}|${i}`), x.functionCall.name, x.functionCall.args));
+          else if (x?.text && !x.thought && String(x.text).trim()) out.push(A(`${id}|${i}`, at, [{ type: 'text', text: x.text }]));
+        });
+        return out;
+      }
+      if (e.type === 'tool_result') {
+        return parts.filter((x) => x?.functionResponse).map((x, i) => R(`${id}|${i}`, at, String(x.functionResponse.id), x.functionResponse.response?.output ?? x.functionResponse.response?.error ?? '', e.toolCallResult?.status && e.toolCallResult.status !== 'success'));
+      }
+      return [];
+    },
+    // Copilot CLI: session-state/<id>/events.jsonl, {type, data}.
+    copilot(e, st) {
+      const d = e.data && typeof e.data === 'object' ? e.data : {};
+      const at = e.timestamp;
+      const id = String(e.id || '');
+      if (e.type === 'session.start') { st.cwd = String(d.context?.cwd || ''); return d.selectedModel ? [LLM(d.selectedModel)] : []; }
+      if (e.type === 'user.message') return String(d.content || '').trim() ? [U(id, at, d.content)] : [];
+      if (e.type === 'assistant.message') {
+        const text = typeof d.content === 'string' ? d.content : '';
+        return text.trim() ? [A(id, at, [{ type: 'text', text }])] : [];
+      }
+      if (e.type === 'tool.execution_start') return [step(st, id, at, String(d.toolCallId), d.toolName, d.arguments)];
+      if (e.type === 'tool.execution_complete') return [R(id, at, String(d.toolCallId), d.result?.content ?? d.error ?? '', d.success === false)];
+      if (e.type === 'session.model_change' && d.newModel) return [LLM(d.newModel)];
+      return [];
+    },
+    // OpenCode: Meridian reads its database (studio_core.cc ReadOpenCodeTranscript) into
+    // {id, role, model, at, part} lines; the whole session each time something changed.
+    opencode(e, st) {
+      const p = e.part && typeof e.part === 'object' ? e.part : {};
+      const at = e.at;
+      const id = String(e.id || '');
+      if (!id) return [];
+      if (p.type === 'text') {
+        if (p.synthetic) return [];
+        let text = String(p.text || '');
+        if (e.role === 'user') {
+          // `opencode run` quotes the message.
+          const t = text.trim();
+          return t ? [U(id, at, t.length > 1 && t.startsWith('"') && t.endsWith('"') ? t.slice(1, -1) : t)] : [];
+        }
+        return text.trim() ? [...(e.model ? [LLM(e.model)] : []), A(id, at, [{ type: 'text', text }])] : [];
+      }
+      if (p.type === 'tool' && p.callID) {
+        const state = p.state || {};
+        const out = [step(st, `${id}|use`, at, String(p.callID), p.tool, state.input)];
+        if (state.status === 'completed' || state.status === 'error') out.push(R(`${id}|done`, at, String(p.callID), state.output ?? state.error ?? '', state.status === 'error'));
+        return out;
+      }
+      return [];
+    },
+  };
+
+  // Where the plan is: "step 2 of 3" and what is being done now.
+  function planProgress(plan) {
+    if (!Array.isArray(plan) || !plan.length) return null;
+    const i = plan.findIndex((t) => t.status === 'in_progress');
+    const done = plan.filter((t) => t.status === 'completed').length;
+    return { index: i >= 0 ? i + 1 : Math.min(done + 1, plan.length), total: plan.length, now: i >= 0 ? plan[i].active : '', done };
+  }
+
+  // The links in Claude's last answer (http and https only), as written, newest last.
+  function linksOf(m) {
+    const turn = m.turns[m.turns.length - 1];
+    const text = (turn?.items || []).filter((x) => x.type === 'text').map((x) => x.text).join('\n');
+    const out = [];
+    for (const raw of text.match(/https?:\/\/[^\s<>()"'«»\[\]{}`]+/g) || []) {
+      const u = raw.replace(/[.,;:!?…]+$/, '');
+      try { const p = new URL(u); if ((p.protocol === 'http:' || p.protocol === 'https:') && !out.includes(p.href)) out.push(p.href); } catch {}
+    }
+    return out;
+  }
+
+  // The sites the session went to (browser tools, web fetches), newest last.
+  // Where a tool's result says the work is: a Figma file Claude made or opened, or a local server
+  // Claude started (the app it builds: «Local: http://localhost:5173/»). '' if none.
+  function placeIn(tool, out) {
+    const text = String(out || '').slice(0, 20000);
+    if (/figma/i.test(tool)) {
+      const f = text.match(/https:\/\/(?:www\.)?figma\.com\/(?:design|file|board|proto|slides)\/[A-Za-z0-9]+[^\s"'<>)\]]*/);
+      if (f) return f[0];
+    }
+    if (/^(Bash|BashOutput|TaskOutput|PowerShell)$/.test(tool) || /preview|serve|dev_?server/i.test(tool)) {
+      const l = text.match(/https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::\d{2,5})?(?:\/[^\s"'<>)\]]*)?/);
+      if (l) return l[0].replace('0.0.0.0', 'localhost').replace(/[.,;:]+$/, '');
+    }
+    return '';
+  }
+
+  // The places the task works in, oldest first: the tabs Claude opened or drove, its Figma file, the
+  // app it runs. (Pages it only read — WebFetch, a search — aren't places.)
+  function sitesOf(m) {
+    const out = [];
+    for (const t of m.turns) for (const it of t.items) {
+      if (it.type !== 'steps') continue;
+      for (const s of it.steps) {
+        if (/^(WebFetch|WebSearch)$/.test(s.tool) && !s.place) continue;
+        if (s.state === 'error' || s.state === 'denied') continue;
+        const url = s.place || s.input?.url;
+        if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+          try { const u = new URL(url); if (!out.includes(u.href)) out.push(u.href); } catch {}
+        }
+      }
+    }
+    return out;
+  }
+
+  // An older page of the same session (parsed into its own model), put in front of `m`.
+  function prepend(m, older) {
+    // Its steps that never got a result here did get one later on.
+    for (const t of older.turns) for (const it of t.items) if (it.type === 'steps') for (const s of it.steps) if (s.state === 'running') s.state = 'ok';
+    const turns = [...older.turns];
+    // The newer page may start in the middle of a turn: its items join the older turn.
+    if (m.turns.length && !m.turns[0].prompt && turns.length) {
+      turns[turns.length - 1].items.push(...m.turns[0].items);
+      turns.push(...m.turns.slice(1));
+    } else turns.push(...m.turns);
+    m.turns = turns;
+    for (const [k, f] of older.files) if (!m.files.has(k)) m.files.set(k, f);
+    for (const u of older.seen) m.seen.add(u);
+    if (!m.plan && older.plan) m.plan = older.plan;
+    if (!m.title && older.title) m.title = older.title;
+    m.shots = [...older.shots, ...m.shots].slice(-MAX_SHOTS);
+    return m;
+  }
+
+  // «Было / Стало» needs an explicit pair, never just the first and the last snapshot (two screens
+  // of a prototype aren't a before and an after): the last snapshot Claude named «before»/«было»
+  // and a later one it named «after»/«стало»; else, around an edit of an existing site (point and
+  // say, a hand change, a Boost) at `editAt`, the last snapshot before it and the last one after.
+  // {before, after} or null.
+  function beforeAfter(shots, editAt) {
+    const list = Array.isArray(shots) ? shots : [];
+    if (list.length < 2) return null;
+    const words = (s) => String(s?.label || '').toLowerCase().split(/[^a-zа-яё0-9]+/);
+    const isBefore = (s) => words(s).some((x) => x === 'before' || x === 'было' || x === 'до');
+    const isAfter = (s) => words(s).some((x) => x === 'after' || x === 'стало' || x === 'после');
+    const b = list.map((s, i) => [s, i]).filter(([s]) => isBefore(s)).pop();
+    const a = b && list.map((s, i) => [s, i]).filter(([s, i]) => i > b[1] && isAfter(s)).pop();
+    if (b && a) return { before: b[0], after: a[0] };
+    if (!editAt) return null;
+    const before = list.filter((s) => s.at && s.at < editAt).pop();
+    const after = list.filter((s) => s.at && s.at >= editAt).pop();
+    return before && after ? { before, after } : null;
+  }
+
+  // The records Studio can read besides Claude Code's.
+  const FORMATS = ['claude', ...Object.keys(ADAPTERS)];
+  const api = { newModel, feed, prepend, planProgress, sitesOf, placeIn, linksOf, promptText, inside, beforeAfter, FORMATS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.StudioTranscript = api;
+})(typeof window !== 'undefined' ? window : globalThis);

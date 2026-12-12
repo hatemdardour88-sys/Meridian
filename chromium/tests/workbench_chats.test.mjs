@@ -1,0 +1,393 @@
+// The Workbench's Chats list (on for everyone since 1.5.6, no switch, no «preview»).
+// The left pane switches "Chats | Files | Changes"; Chats lists the agent sessions (the terminals'
+// tabs, in their order, never reordered); each row says what the session is doing, from Claude Code's
+// own hooks only: needs you (a permission prompt), working (a turn runs), done (a turn ended while
+// another session was on screen — until it's shown), idle. The strip over the terminal shows only the
+// session on screen, with the same mark. The Workbench's row in the sidebar wears one mark for them
+// all (orange + count > blue + count > spinner); a click on it while one needs you opens that one.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { launch, SB } from './harness.mjs';
+import { READ_LINES, standIn } from './stand_in.mjs';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// A stand-in Claude Code: one session per run (Alpha, Beta, Gamma…), its hooks fired on commands
+// typed into its terminal (no AI anywhere): `prompt` starts a turn running a command, `perm` asks to
+// run `dotnet test`, an empty line answers it and ends the turn, `stop` ends the turn.
+const FAKE_CLAUDE = `const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { execSync, spawn } = require('child_process');
+${READ_LINES}
+const args = process.argv;
+const settings = JSON.parse(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8'));
+const cwd = process.cwd();
+const here = __dirname;
+const counter = path.join(here, 'count');
+const n = fs.existsSync(counter) ? parseInt(fs.readFileSync(counter, 'utf8'), 10) : 0;
+fs.writeFileSync(counter, String(n + 1));
+const name = ['Alpha', 'Beta', 'Gamma', 'Delta'][n % 4];
+const sid = crypto.randomUUID();
+const transcript = path.join(here, sid + '.jsonl');
+const env = { ...process.env, HOME: path.join(here, 'home') };
+delete env.CLAUDE_CONFIG_DIR;
+const say = (s) => process.stdout.write(s + '\\n');
+function hook(event, fields = {}) {
+  for (const entry of settings.hooks[event] || []) {
+    for (const h of entry.hooks) {
+      const data = JSON.stringify({ hook_event_name: event, session_id: sid, cwd, ...fields });
+      if (event === 'PermissionRequest') {
+        const p = spawn(h.command, { shell: true, stdio: ['pipe', 'ignore', 'inherit'], env });
+        p.stdin.end(data);
+      } else {
+        try { execSync(h.command, { input: data, stdio: ['pipe', 'inherit', 'inherit'], env }); } catch {}
+      }
+    }
+  }
+}
+function status() {
+  const st = { session_id: sid, session_name: name, transcript_path: transcript,
+    model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' }, workspace: { project_dir: cwd, current_dir: cwd },
+    context_window: { context_window_size: 200000, used_percentage: 12 + n * 30, current_usage: { input_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 28000, output_tokens: 1 } } };
+  try { execSync(settings.statusLine.command, { input: JSON.stringify(st), stdio: 'pipe', env }); } catch {}
+}
+function answer(text) {
+  fs.appendFileSync(transcript, JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text }] } }) + '\\n');
+}
+hook('SessionStart', { model: 'claude-opus-5-5', source: 'startup' });
+status();
+say('READY ' + name);
+// Its input box, as Claude Code draws it: a rule, then the prompt (what is typed shows after it).
+const prompt = () => process.stdout.write('\u2500'.repeat(40) + '\\n\u276f ');
+prompt();
+readLines((line) => {
+  setImmediate(prompt);
+  const cmd = line.trim();
+  fs.appendFileSync(path.join(here, 'input-' + name + '.log'), cmd + '\\n');
+  if (cmd === 'prompt') {
+    hook('UserPromptSubmit');
+    hook('PreToolUse', { tool_name: 'Bash', tool_use_id: 't1', tool_input: { command: 'npm run e2e' } });
+  } else if (cmd === 'perm') {
+    hook('UserPromptSubmit');
+    hook('PreToolUse', { tool_name: 'Bash', tool_use_id: 't2', tool_input: { command: 'dotnet test' } });
+    hook('PermissionRequest', { tool_name: 'Bash', tool_use_id: 't2', tool_input: { command: 'dotnet test' } });
+  } else if (cmd === 'stop') {
+    hook('PostToolUse', { tool_name: 'Bash', tool_use_id: 't1', tool_input: {} });
+    answer('Push schedule updated, e2e green.');
+    hook('Stop');
+  } else if (cmd === 'pr') {
+    hook('UserPromptSubmit');
+    hook('PreToolUse', { tool_name: 'Bash', tool_use_id: 't3', tool_input: { command: 'gh pr create' } });
+    hook('PostToolUse', { tool_name: 'Bash', tool_use_id: 't3', tool_input: { command: 'gh pr create' } });
+    answer('Opened https://github.com/acme/app/pull/77 for review.');
+    hook('Stop');
+  } else if (cmd === 'fail') {
+    hook('UserPromptSubmit');
+    hook('PreToolUse', { tool_name: 'Bash', tool_use_id: 't4', tool_input: { command: 'npm test' } });
+    hook('PostToolUseFailure', { tool_name: 'Bash', tool_use_id: 't4', tool_input: { command: 'npm test' } });
+    answer('The tests fail.');
+    hook('Stop');
+  } else if (cmd === 'write') {
+    hook('UserPromptSubmit');
+    const f = { file_path: path.join(cwd, 'notes.md'), content: 'x' };
+    hook('PreToolUse', { tool_name: 'Write', tool_use_id: 't5', tool_input: f });
+    fs.writeFileSync(f.file_path, 'notes');
+    hook('PostToolUse', { tool_name: 'Write', tool_use_id: 't5', tool_input: f });
+    answer('Wrote the notes.');
+    hook('Stop');
+  } else if (cmd === '') {
+    hook('PostToolUse', { tool_name: 'Bash', tool_use_id: 't2', tool_input: {} });
+    answer('Tests pass.');
+    hook('Stop');
+  }
+  status();
+  say('OK ' + cmd);
+});
+`;
+
+const shots = process.env.MERIDIAN_SHOTS;
+async function shot(page, name) {
+  if (!shots) return;
+  const { data } = await page.cdp.send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(shots, name), Buffer.from(data, 'base64'));
+}
+async function sidebarShot(b, name) {
+  if (!shots) return;
+  const r = await b.eval(`(() => { const r = app.$.tabstrip.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: Math.min(r.height, 420) }; })()`);
+  const { data } = await b.cdp.send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 2 } });
+  fs.writeFileSync(path.join(shots, name), Buffer.from(data, 'base64'));
+}
+async function scheme(pages, value) {
+  for (const p of pages) await p.cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+}
+
+// A real click in the Workbench page.
+async function click(wb, expr) {
+  const p = await wb.eval(`(() => { const e = ${expr}; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  await wb.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y });
+  await wb.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p.x, y: p.y, button: 'left', clickCount: 1 });
+  await wb.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.x, y: p.y, button: 'left', clickCount: 1 });
+}
+
+function setup() {
+  const project = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-chats-')));
+  const bin = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-e2e-bin-')));
+  fs.mkdirSync(path.join(bin, 'home'));
+  standIn(bin, 'claude', FAKE_CLAUDE);
+  return { project, bin };
+}
+
+async function openWorkbench(b) {
+  await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length === 1`);
+  await b.eval('app.$.tabstrip.runCommand(16, 0)');
+  const wb = await b.page('chrome://workbench');
+  await wb.waitFor(`!document.querySelector('#welcome').hidden`, 15000);
+  await wb.eval(`document.querySelector('#open-folder').click()`);
+  await wb.waitFor('!!S.project');
+  return wb;
+}
+
+// Starts a Claude Code session; resolves with its terminal id once its first status line named it.
+async function startSession(wb, name) {
+  const id = await wb.eval(`launch('claude').then((t) => t.id)`);
+  await wb.waitFor(`(() => { const t = S.terms.find((x) => x.id === ${JSON.stringify(id)}); return t && termName(t) === ${JSON.stringify(name)}; })()`, 15000);
+  return id;
+}
+
+const type = (wb, id, text) => wb.eval(`(() => { window.workbench.ptyWrite(${JSON.stringify(id)}, ${JSON.stringify(text + '\r')}); return true; })()`);
+const row = (id) => `document.querySelector('#chats-view .chat-row[data-term=${JSON.stringify(id)}]')`;
+const rowState = (wb, id) => wb.eval(`${row(id)}?.dataset.state`);
+const wbRow = `[...${SB}.querySelectorAll('meridian-tab-row')].find((r) => r.tab.url.startsWith('chrome://workbench'))`;
+const badge = `${wbRow}?.shadowRoot.querySelector('.wb-badge')`;
+const badgeText = `(() => { const b = ${badge}; return b ? b.dataset.kind + ':' + b.textContent.trim() : 'none'; })()`;
+const visibleTabs = `[...document.querySelectorAll('#term-tab-list .ttab')].filter((t) => getComputedStyle(t).display !== 'none').length`;
+
+test('Chats list: sessions with their status from hooks, done-unseen clears when shown, one mark in the sidebar, a click opens the one that needs you', async () => {
+  const { project, bin } = setup();
+  const b = await launch(['about:blank'], { args: [`--meridian-test-project=${project}`, `--meridian-agents-path=${bin}`, '--meridian-no-notify', '--meridian-test-keys'] });
+  let wb;
+  try {
+    wb = await openWorkbench(b);
+    // On from the start (1.5.6): no switch anywhere, no «preview».
+    await wb.waitFor(`document.body.dataset.chats === 'on' && !!document.querySelector('#view-chats.on')`);
+    assert.deepEqual(await wb.eval(`[...document.querySelectorAll('#left-views .left-view')].map((b) => b.id)`), ['view-chats', 'view-files', 'view-scm']);
+    await wb.eval(`openPanel('customize')`);
+    await wb.waitFor(`!!document.querySelector('details.advanced')`);
+    assert.equal(await wb.eval(`!!document.querySelector('.switch-row.chats-list, details.advanced .chats-list')`), false, 'no Chats list switch');
+    assert.doesNotMatch(await wb.eval(`document.body.innerText`), /\(preview\)/i);
+    await wb.eval(`(() => { document.querySelector('#side-close').click(); return true; })()`);
+
+    const a = await startSession(wb, 'Alpha');
+    const bb = await startSession(wb, 'Beta');
+    const c = await startSession(wb, 'Gamma');
+    const order = [a, bb, c];
+    const rows = () => wb.eval(`[...document.querySelectorAll('#chats-view .chat-row')].map((r) => r.dataset.term)`);
+    await wb.waitFor(`document.querySelectorAll('#chats-view .chat-row').length === 3`);
+    assert.deepEqual(await rows(), order, 'the terminals, in their order');
+    assert.equal(await wb.eval(`document.querySelector('#chats-count').textContent`), '3');
+    // The strip shows only the session on screen (the last started).
+    assert.equal(await wb.eval(visibleTabs), 1);
+    assert.equal(await wb.eval(`S.activeTerm.id`), c);
+    assert.equal(await wb.eval(`${row(c)}.classList.contains('active')`), true);
+    // Each row: name, context gauge; idle sessions have no mark.
+    await wb.waitFor(`${row(a)}?.dataset.state === 'idle'`, 10000);
+    assert.equal(await wb.eval(`${row(a)}.querySelector('.chat-name').textContent`), 'Alpha');
+    assert.equal(await wb.eval(`${row(a)}.querySelector('.chat-words').textContent`), 'Idle');
+    assert.match(await wb.eval(`${row(a)}.querySelector('.ctx-badge')?.textContent || ''`), /^12%$/);
+    assert.equal(await wb.eval(`${row(a)}.querySelector('.ss-kind')`), null);
+    assert.equal(await b.eval(badgeText), 'none');
+
+    // Working: a turn runs in Alpha (not on screen) — a spinner on its row, the sidebar spins.
+    await type(wb, a, 'prompt');
+    await wb.waitFor(`${row(a)}?.dataset.state === 'working'`, 10000);
+    assert.ok(await wb.eval(`!!${row(a)}.querySelector('.ss-kind.working')`));
+    // "Working" comes with UserPromptSubmit, the tool with the next hook (PreToolUse): two hook processes.
+    // Mission Control sends its changes at most every 80 ms, so when the second hook starts later than
+    // that (a busy machine) the page first gets "Working" alone; the tool follows in the same state.
+    await wb.waitFor(`${row(a)}.querySelector('.chat-words').textContent === 'Working · Bash(npm run e2e)'`);
+    await b.waitFor(`${badgeText} === 'working:'`);
+
+    // Done, not seen: Alpha's turn ends while Gamma is on screen — blue, the sidebar says 1.
+    await type(wb, a, 'stop');
+    await wb.waitFor(`${row(a)}?.dataset.state === 'done'`, 10000);
+    assert.ok(await wb.eval(`!!${row(a)}.querySelector('.ss-kind.done')`));
+    await wb.waitFor(`${row(a)}.querySelector('.chat-words').textContent.startsWith('Done')`);
+    await b.waitFor(`${badgeText} === 'done:1'`);
+
+    // Needs you: Beta asks to run dotnet test — orange, bolder, in words; it outranks done.
+    await type(wb, bb, 'perm');
+    await wb.waitFor(`${row(bb)}?.dataset.state === 'needs'`, 10000);
+    assert.ok(await wb.eval(`!!${row(bb)}.querySelector('.ss-kind.permission')`));
+    assert.equal(await wb.eval(`${row(bb)}.querySelector('.chat-words').textContent`), 'Needs permission: Bash(dotnet test)');
+    // (Out of sight, so unread too: bold, chat-unread.js.)
+    assert.equal(await wb.eval(`getComputedStyle(${row(bb)}.querySelector('.chat-name')).fontWeight`), '700');
+    await b.waitFor(`${badgeText} === 'permission:1'`);
+    // The order never follows the status.
+    assert.deepEqual(await rows(), order);
+    // The strip's tab (Gamma, idle) has no mark; marks show on the tab of a session on screen.
+    assert.equal(await wb.eval(`document.querySelector('#term-tab-list .ttab.active .ss-kind')`), null);
+
+    await shot(wb, 'chats-on-light.png');
+    await sidebarShot(b, 'sidebar-badge-needs-light.png');
+    await scheme([wb, b], 'dark');
+    await sleep(300);
+    await shot(wb, 'chats-on-dark.png');
+    await sidebarShot(b, 'sidebar-badge-needs-dark.png');
+    await scheme([wb, b], 'light');
+
+    // A click on the Workbench's row in the sidebar, from another tab: the Workbench opens on Beta.
+    await b.eval('app.$.tabstrip.openUrl("about:blank")');
+    await b.waitFor(`!${wbRow}.tab.isActive`);
+    await b.click(`${wbRow}.shadowRoot.querySelector('.title')`);
+    await b.waitFor(`${wbRow}.tab.isActive`);
+    await wb.waitFor(`S.activeTerm?.id === ${JSON.stringify(bb)}`, 10000);
+    assert.equal(await wb.eval(`document.querySelector('#term-tab-list .ttab.active .ss-kind.permission') !== null`), true, 'the strip shows its mark');
+
+    // Showing Alpha (a click on its row) clears its "done".
+    await click(wb, row(a));
+    await wb.waitFor(`S.activeTerm?.id === ${JSON.stringify(a)}`);
+    await wb.waitFor(`${row(a)}?.dataset.state === 'idle'`, 10000);
+    await b.waitFor(`${badgeText} === 'permission:1'`);
+
+    // Beta answered (it's not on screen, so its turn's end is "done"); then shown: all quiet.
+    await type(wb, bb, '');
+    await wb.waitFor(`${row(bb)}?.dataset.state === 'done'`, 10000);
+    await b.waitFor(`${badgeText} === 'done:1'`);
+    await sidebarShot(b, 'sidebar-badge-done-light.png');
+    await click(wb, row(bb));
+    await wb.waitFor(`${row(bb)}?.dataset.state === 'idle'`, 10000);
+    await b.waitFor(`${badgeText} === 'none'`);
+    assert.deepEqual(await rows(), order);
+
+    // A session on screen that finishes stays plain idle (it was seen).
+    await type(wb, bb, 'prompt');
+    await wb.waitFor(`${row(bb)}?.dataset.state === 'working'`, 10000);
+    assert.ok(await wb.eval(`!!document.querySelector('#term-tab-list .ttab.active .ss-kind.working')`));
+    await type(wb, bb, 'stop');
+    await wb.waitFor(`${row(bb)}?.dataset.state === 'idle'`, 10000);
+    await sleep(500);
+    assert.equal(await rowState(wb, bb), 'idle');
+    assert.equal(await b.eval(badgeText), 'none');
+
+    // ⌥↓/⌥↑ (and ⌥⇧↑) step through the chats as in Slack, Telegram and Time: real key presses through
+    // AppKit and the browser (nothing there may keep them from the page), the terminal focused.
+    if (process.platform === 'darwin') {
+      const OPT = 1 << 19, SHIFT = 1 << 17;
+      const key = (code, ch, mods) => b.eval(`app.$.tabstrip.handler_.testKeyPress(${code}, '${ch}', ${mods})`);
+      await wb.eval(`(() => { document.querySelector('#term-area .xterm-helper-textarea')?.focus(); return true; })()`);
+      await key(125, '\\uF701', OPT);  // ⌥↓
+      await wb.waitFor(`S.activeTerm?.id === ${JSON.stringify(c)}`);
+      await key(126, '\\uF700', OPT);  // ⌥↑
+      await wb.waitFor(`S.activeTerm?.id === ${JSON.stringify(bb)}`);
+      await key(126, '\\uF700', OPT | SHIFT);  // ⌥⇧↑
+      await wb.waitFor(`S.activeTerm?.id === ${JSON.stringify(a)}`);
+    }
+
+    // Files and Changes still switch; Chats comes back.
+    await click(wb, `document.querySelector('#view-files')`);
+    await wb.waitFor(`!document.querySelector('#tree').hidden && getComputedStyle(document.querySelector('#chats-view')).display === 'none'`);
+    await click(wb, `document.querySelector('#view-chats')`);
+    await wb.waitFor(`getComputedStyle(document.querySelector('#tree')).display === 'none' && getComputedStyle(document.querySelector('#chats-view')).display !== 'none'`);
+
+  } finally {
+    wb?.close();
+    await b.close();
+    for (const d of [project, bin]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('Chats list: a session renamed in the list is renamed everywhere; Claude Code gets /rename only once its turn is over', async () => {
+  const { project, bin } = setup();
+  const b = await launch(['about:blank'], { args: [`--meridian-test-project=${project}`, `--meridian-agents-path=${bin}`, '--meridian-no-notify'] });
+  const typed = (who) => { try { return fs.readFileSync(path.join(bin, `input-${who}.log`), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+  let wb;
+  try {
+    wb = await openWorkbench(b);
+    await wb.eval(`(() => { chatsStart(); return true; })()`);
+    const a = await startSession(wb, 'Alpha');
+    await startSession(wb, 'Beta');
+    await type(wb, a, 'prompt');
+    await wb.waitFor(`${row(a)}?.dataset.state === 'working'`, 10000);
+    // A double click on its name in the list, a new name, Enter.
+    const p = await wb.eval(`(() => { const r = ${row(a)}.querySelector('.chat-name').getBoundingClientRect(); return { x: r.x + 10, y: r.y + r.height / 2 }; })()`);
+    for (const clickCount of [1, 2]) {
+      await wb.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p.x, y: p.y, button: 'left', clickCount });
+      await wb.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.x, y: p.y, button: 'left', clickCount });
+    }
+    await wb.waitFor(`document.activeElement?.classList.contains('chat-rename')`);
+    await wb.eval(`(() => { document.activeElement.select(); return true; })()`);
+    await wb.cdp.send('Input.insertText', { text: 'Boost fixes' });
+    await wb.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await wb.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await wb.waitFor(`${row(a)}?.querySelector('.chat-name')?.textContent === 'Boost fixes'`);
+    // Everywhere: its tab, Mission Control, what Resume and a restart bring back.
+    assert.equal(await wb.eval(`termName(S.terms.find((t) => t.id === ${JSON.stringify(a)}))`), 'Boost fixes');
+    await wb.eval(`(() => { activateTerm(S.terms.find((t) => t.id === ${JSON.stringify(a)})); return true; })()`);
+    await wb.waitFor(`document.querySelector('#term-tab-list .ttab.active .name')?.textContent === 'Boost fixes'`);
+    const state = () => b.eval('app.$.tabstrip.handler_.getMissionState().then(({snapshotJson}) => JSON.parse(snapshotJson))');
+    for (let i = 0; i < 50 && !(await state()).nodes.some((n) => n.label === 'Boost fixes'); i++) await sleep(200);
+    assert.ok((await state()).nodes.some((n) => n.label === 'Boost fixes'), 'Mission Control shows the new name');
+    await wb.waitFor(`(S.savedSessions || '').includes('"name":"Boost fixes"')`);
+    // Working: nothing typed into the session.
+    await sleep(1500);
+    assert.ok(!typed('Alpha').some((l) => l.startsWith('/rename')), 'not during a turn');
+    // The turn ends: /rename goes in, once.
+    await type(wb, a, 'stop');
+    for (let i = 0; i < 50 && !typed('Alpha').includes('/rename Boost fixes'); i++) await sleep(200);
+    assert.deepEqual(typed('Alpha').filter((l) => l.startsWith('/rename')), ['/rename Boost fixes']);
+    // A double click on the tab's name does the same.
+    await wb.eval(`(() => { renameTerm(S.activeTerm); const i = document.querySelector('#term-tab-list .rename'); i.value = 'Boost'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); return true; })()`);
+    await wb.waitFor(`${row(a)}?.querySelector('.chat-name')?.textContent === 'Boost'`);
+    for (let i = 0; i < 50 && !typed('Alpha').includes('/rename Boost'); i++) await sleep(200);
+    assert.ok(typed('Alpha').includes('/rename Boost'));
+  } finally {
+    wb?.close();
+    await b.close();
+    for (const d of [project, bin]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('Chats list: what each finished session wants — a PR, an error, a result — as icons; the sidebar shows the top one', async () => {
+  const { project, bin } = setup();
+  const b = await launch(['about:blank'], { args: [`--meridian-test-project=${project}`, `--meridian-agents-path=${bin}`, '--meridian-no-notify'] });
+  let wb;
+  try {
+    wb = await openWorkbench(b);
+    await wb.eval(`(() => { chatsStart(); return true; })()`);
+    const a = await startSession(wb, 'Alpha');
+    const bb = await startSession(wb, 'Beta');
+    const c = await startSession(wb, 'Gamma');
+    const d = await startSession(wb, 'Delta');
+    const kind = (id) => `${row(id)}?.dataset.kind`;
+    // Delta on screen; the others finish turns of each kind.
+    await type(wb, a, 'write');
+    await wb.waitFor(`${kind(a)} === 'result'`, 15000);
+    assert.equal(await wb.eval(`${row(a)}.querySelector('.chat-words').textContent`), 'Result: notes.md');
+    await b.waitFor(`${badgeText} === 'result:1'`);
+    await type(wb, bb, 'pr');
+    await wb.waitFor(`${kind(bb)} === 'pr'`, 15000);
+    assert.equal(await wb.eval(`${row(bb)}.querySelector('.chat-words').textContent`), 'PR #77 ready for review');
+    assert.equal(await wb.eval(`SessionStatus.info(${JSON.stringify(bb)}).link.href`), 'https://github.com/acme/app/pull/77');
+    await b.waitFor(`${badgeText} === 'pr:1'`);
+    await type(wb, c, 'fail');
+    await wb.waitFor(`${kind(c)} === 'error'`, 15000);
+    await b.waitFor(`${badgeText} === 'error:1'`);
+    // Asking outranks them all.
+    await type(wb, d, 'perm');
+    await wb.waitFor(`${kind(d)} === 'permission'`, 15000);
+    await b.waitFor(`${badgeText} === 'permission:1'`);
+    assert.ok(await wb.eval(`!!document.querySelector('#term-tab-list .ttab.active .ss-kind.permission svg')`), 'the tab shows the icon');
+    // A click on the result's words opens the file; the session is seen.
+    await click(wb, `${row(a)}.querySelector('.chat-words')`);
+    await wb.waitFor(`S.activeTab?.path === 'notes.md'`, 10000);
+    await wb.waitFor(`${kind(a)} === 'none'`);
+    await shot(wb, 'chats-kinds-light.png');
+    await sidebarShot(b, 'sidebar-badge-kinds-light.png');
+  } finally {
+    wb?.close();
+    await b.close();
+    for (const d of [project, bin]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});

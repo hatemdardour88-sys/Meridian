@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's new in Arcane</title>
+<meta name="description" content="What's new in each version of Arcane, the open-source Arc browser alternative.">
+<meta property="og:title" content="What's new in Arcane">
+<meta property="og:description" content="Every Arcane release: new features, with pictures, and what was fixed.">
+<meta property="og:image" content="https://meridianbrowser.app/changelog-images/mission-spaces.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://meridianbrowser.app/changelog.html">
+<link rel="alternate" hreflang="en" href="https://meridianbrowser.app/changelog.html">
+<link rel="alternate" hreflang="ru" href="https://meridianbrowser.app/ru/changelog.html">
+<link rel="alternate" hreflang="x-default" href="https://meridianbrowser.app/changelog.html">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="icon.png">
+<!-- the site's faces -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&family=DM+Mono:wght@400;500&family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap" rel="stylesheet">
+<style>
+  /* the band of the header takes --bg and --ink from here: the night of the hero */
+  :root { --bg: #120E22; --ink: #FFF0D9; --night: #120E22; --cream: #FFF0D9; --hot: #FF5B1F;
+    --disp: "Anybody", "Arial Narrow", sans-serif; --text: "Instrument Sans", ui-sans-serif, system-ui, sans-serif; --mono: "DM Mono", ui-monospace, monospace; }
+  /* Anybody, Instrument Sans and DM Mono have no Cyrillic: the Russian page loads Roboto Flex too (build.py swaps the font link); DM Mono still sets its Latin labels */
+  :root:lang(ru) { --disp: "Roboto Flex", "Arial Narrow", sans-serif; --text: "Roboto Flex", ui-sans-serif, system-ui, sans-serif; --mono: "DM Mono", "Roboto Flex", ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; overflow-x: clip; scroll-padding-top: 96px; }
+  body { margin: 0; background: var(--night); color: var(--cream); font: 17px/1.55 var(--text); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  /* The header of every page (build.py puts it in place of the nav marks). It takes its two colours,
+   --ink and --bg, from the class on it or from the page. While the page's script keeps html.kin set
+   it floats with no ground of its own, over the space under it. Without that it is a band: the page
+   scrolls under it. */
+.nav{--d:"Anybody","Arial Narrow",sans-serif;--t:"Instrument Sans",ui-sans-serif,sans-serif;position:fixed;z-index:60;top:22px;left:28px;right:28px;display:flex;align-items:center;gap:26px;color:var(--ink);font:700 16px/1 var(--t);transition:color .5s}
+/* Anybody and Instrument Sans have no Cyrillic */
+html[lang="ru"] .nav{--d:"Roboto Flex","Arial Narrow",sans-serif;--t:"Roboto Flex",ui-sans-serif,sans-serif}
+html:not(.kin) .nav{top:0;left:0;right:0;padding:10px 28px 8px;background:var(--bg);transition:color .5s,background .35s}
+.nav a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;height:48px}
+/* the mark stands on the wordmark's baseline and is as tall as its capitals */
+.nav .brand{gap:.42em;margin-right:auto;align-items:baseline;font:800 20px/48px var(--d);font-stretch:140%}
+.nav .brand svg{height:.72em;width:auto}
+.nav nav{display:flex;align-items:center;gap:24px}
+.nav nav a{opacity:.85;transition:opacity .2s}
+.nav nav a:hover{opacity:1}
+.nav :focus-visible{outline:3px solid currentColor;outline-offset:4px;border-radius:8px}
+/* the download: two loose parts that click together, like the hero button */
+/* its 6px side wall hangs below the face: lifted by half of that, the whole button centres on the links */
+.nav .go{position:relative;top:-3px}
+.nav .go i,.nav .go b{display:grid;place-items:center;height:46px;background:var(--ink);color:var(--bg);box-shadow:0 6px 0 color-mix(in srgb,var(--ink) 62%,var(--bg));font-style:normal;transition:transform .3s cubic-bezier(.3,1.7,.5,1),border-radius .3s,background .5s,color .5s,box-shadow .12s}
+.nav .go i{width:46px;border-radius:14px;transform:translate(-5px,-5px) rotate(-8deg)}
+.nav .go i svg{width:20px;height:20px}
+.nav .go b{padding:0 18px 0 14px;border-radius:14px;font:800 15px/1 var(--d);font-stretch:105%;transform:translate(4px,3px) rotate(1.5deg)}
+.nav .go:hover i,.nav .go:focus-visible i{transform:none;border-radius:14px 0 0 14px}
+.nav .go:hover b,.nav .go:focus-visible b{transform:none;border-radius:0 14px 14px 0}
+.nav .go:active i,.nav .go:active b{transform:translateY(6px);box-shadow:0 0 0 transparent}
+/* a link to the other language is one more than the landing page has: the outside links make room */
+@media (max-width:900px){
+  .nav nav:has(.lang-link) .x{display:none}
+}
+@media (max-width:480px){
+  .nav .x,.nav .ni{display:none}
+  /* one link beside the brand: the other language, where there is one */
+  .nav nav:has(.lang-link) a:not(.lang-link){display:none}
+  .nav{left:16px;right:16px;top:14px;gap:6px;font-size:15px}
+  html:not(.kin) .nav{padding:8px 16px 6px}
+  .nav nav a{padding:0 10px;opacity:1}
+  .nav .brand{font-size:18px}
+  /* the bar's button: one flat pill. Its two loose parts are a pointer's toy. */
+  .nav .go{top:0;gap:7px;box-sizing:border-box;height:40px;padding:0 14px;border-radius:14px;background:var(--ink);color:var(--bg);transition:background .5s,color .5s,opacity .12s}
+  .nav .go:active{opacity:.8}
+  .nav .go i,.nav .go b,.nav .go:hover i,.nav .go:hover b,.nav .go:focus-visible i,.nav .go:focus-visible b,.nav .go:active i,.nav .go:active b{width:auto;height:auto;padding:0;border-radius:0;background:none;color:inherit;box-shadow:none;transform:none;font:700 15px/1 var(--t)}
+  .nav .go i svg{width:15px;height:15px}
+  /* off the landing page the pill is the arrow alone: "Download" is wider than the landing page's
+     "Get it", and would push the bar off a narrow phone */
+  .nav .far b{display:none}
+}
+  /* the page starts below the bar, a band 66px tall here */
+  header.hero { padding-top: 66px; }
+
+  /* the colour worlds of the guides */
+  .s0{--bg:#FF5B1F;--ink:#1B0A03;--g1:#FF9A1F;--g2:#FF2E63}
+  .s1{--bg:#C9F02E;--ink:#0E3A24;--g1:#F6FF6B;--g2:#5FE08A}
+  .s2{--bg:#FF3F8E;--ink:#3B0413;--g1:#FF8A5C;--g2:#FF9AC6}
+  .s3{--bg:#2038FF;--ink:#FFF2D4;--g1:#0B1ED6;--g2:#4D7DFF}
+  .s4{--bg:#FFD41F;--ink:#062C2E;--g1:#FFF27A;--g2:#FFA91F}
+  .s5{--bg:#00CDB4;--ink:#06192B;--g1:#7DFFE2;--g2:#00A3CC}
+  .s6{--bg:#7A3CF0;--ink:#FFF0D9;--g1:#A97BFF;--g2:#4E16C4}
+  .s7{--bg:#38BDF8;--ink:#062A3F;--g1:#9BE7FF;--g2:#2B7FFF}
+  .s8{--bg:#0E3A24;--ink:#D4F54A;--g1:#17582F;--g2:#072214}
+  /* the ticker's, for the bar over it */
+  .s11{--bg:#2B1240;--ink:#FFB8E0;--g1:#4A1F6B;--g2:#1A0A28}
+  .s10{--bg:#FF5A4E;--ink:#2A0604;--g1:#FF9A7A;--g2:#D62A45}
+  .s9{--bg:#FFF0D9;--ink:#120E22}
+  /* grain over every world, as on the landing page */
+  .grain::after, .line::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .22; mix-blend-mode: overlay; border-radius: inherit;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  /* ── the hero: a night poster ── */
+  .hero { position: relative; overflow: hidden; isolation: isolate;
+    background: radial-gradient(60% 70% at 85% 30%, rgba(255, 91, 31, .35), transparent 70%), radial-gradient(50% 60% at 10% 100%, rgba(32, 56, 255, .45), transparent 70%), var(--night); }
+  .hero .in { position: relative; width: min(1240px, 100% - 48px); margin: 0 auto; padding: 56px 0 120px; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 40px; align-items: center; perspective: 1600px; }
+  /* the script sets --px and --py, the pointer's place in the hero from -.5 to .5 */
+  .arcs { position: absolute; z-index: -1; right: -8%; bottom: -12%; width: min(1100px, 92vw); height: auto; overflow: visible; fill: none; stroke-linecap: round;
+    translate: calc(var(--px, 0) * -34px) calc(var(--py, 0) * -22px); transition: translate .6s cubic-bezier(.2, .8, .3, 1); }
+  .arcs path { stroke: var(--cream); stroke-width: 1.5; opacity: .12; stroke-dasharray: 1; stroke-dashoffset: 0; }
+  .arcs path:nth-child(5) { stroke: var(--hot); stroke-width: 3; opacity: .85; }
+  h1 { margin: 0; font-family: var(--disp); text-transform: uppercase; line-height: .82; letter-spacing: -.01em; }
+  h1 > span { display: block; }
+  h1 .fat { position: relative; width: max-content; }
+  h1 .fat i { display: inline-block; font-style: normal; transform-origin: 50% 100%; transition: transform .35s cubic-bezier(.3, 1.9, .5, 1); }
+  h1 .fat i:hover { transform: translateY(-.04em); }
+  h1 .thin { font-weight: 200; font-stretch: 150%; font-size: clamp(54px, 8.4vw, 132px); }
+  h1 .fat { font-weight: 900; font-stretch: 62%; font-size: clamp(150px, 23vw, 360px); line-height: .78; color: var(--hot);
+    text-shadow: .02em .02em 0 #A3300A, .04em .04em 0 #A3300A; }
+  /* the Russian word is twice as long: a smaller size keeps it in its column */
+  :lang(ru) h1 .fat { font-size: clamp(64px, 10vw, 160px); }
+  .jump { margin: 40px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px 8px; align-items: center; }
+  .jump::before { content: "Jump to"; font: 500 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; opacity: .6; margin-right: 6px; }
+  :lang(ru) .jump::before { content: "Версии"; }
+  .jump a { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 12px; border-radius: 12px; text-decoration: none; color: var(--cream);
+    font: 700 15px/1 var(--disp); font-stretch: 110%; border: 1.5px solid color-mix(in srgb, var(--cream) 22%, transparent);
+    transition: transform .25s cubic-bezier(.3, 1.7, .5, 1), border-color .15s, background .15s; }
+  .jump a::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--bg); }
+  /* the dark world's own colour would not show on the night */
+  .jump a.s8::before, .jump a.s11::before { background: var(--ink); }
+  .jump a:hover { transform: translateY(-2px); border-color: var(--cream); background: color-mix(in srgb, var(--cream) 8%, transparent); }
+
+  /* the three newest releases: a level stack, the newest in colour */
+  .tickets { display: grid; gap: 14px; align-content: center; transform-style: preserve-3d;
+    transform: rotateY(calc(var(--px, 0) * 5deg)) rotateX(calc(var(--py, 0) * -4deg)); transition: transform .6s cubic-bezier(.2, .8, .3, 1); }
+  .tickets a { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 6px 14px; padding: 22px 26px 22px; border-radius: 22px; text-decoration: none;
+    background: color-mix(in srgb, var(--night) 86%, var(--cream)); color: var(--cream); border: 1.5px solid color-mix(in srgb, var(--cream) 14%, transparent);
+    translate: 0 0; transition: translate .3s cubic-bezier(.3, 1.6, .5, 1), border-color .15s; }
+  .tickets a:first-child { background: var(--hot); color: #1B0A03; border-color: transparent; padding: 30px 26px 28px; box-shadow: 0 8px 0 #A3300A, 0 30px 50px -24px rgba(255, 91, 31, .7); }
+  .tickets a:hover, .tickets a:focus-visible { translate: 0 -4px; border-color: color-mix(in srgb, var(--cream) 45%, transparent); }
+  .tickets b { font: 900 40px/.9 var(--disp); font-stretch: 72%; letter-spacing: -.01em; }
+  .tickets a:first-child b { font-size: 64px; }
+  .tickets small { justify-self: end; font: 500 12px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
+  .tickets span { grid-column: 1 / -1; font-size: 16px; line-height: 1.4; max-width: 40ch; opacity: .85; }
+  .tickets a:first-child span { font-size: 17px; opacity: 1; }
+  .tickets i { position: absolute; top: -11px; right: 22px; padding: 6px 10px 5px; border-radius: 8px; font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; font-style: normal; background: var(--cream); color: var(--night); }
+
+  /* the words of the releases, on a band that runs */
+  /* the band clips the tilted ticker, or the page would scroll sideways */
+  .band { position: relative; z-index: 2; margin: -100px 0 -40px; padding: 40px 0; overflow: hidden; pointer-events: none; }
+  .ticker { margin: 0 -40px; transform: rotate(-1deg); background: var(--cream); color: var(--night); overflow: hidden; white-space: nowrap; padding: 13px 0 10px; }
+  .ticker div { display: inline-flex; animation: run 60s linear infinite; }
+  .ticker span { font: 800 clamp(22px, 2.6vw, 36px)/1 var(--disp); font-stretch: 130%; text-transform: uppercase; padding-right: .5em; display: inline-flex; align-items: center; gap: .5em; }
+  .ticker span::after { content: ""; width: .32em; height: .32em; border-radius: 50%; background: var(--d, var(--hot)); }
+  .ticker span:nth-child(3n+2)::after { --d: #2038FF; }
+  .ticker span:nth-child(3n)::after { --d: #C9F02E; }
+  @keyframes run { to { transform: translateX(-50%); } }
+
+  /* ── a world for each minor line ── */
+  main { position: relative; }
+  .line { position: relative; isolation: isolate; margin-top: -56px; border-radius: 56px 56px 0 0; color: var(--ink); padding: 140px 0 120px;
+    background: radial-gradient(70% 60% at 0% 0%, var(--g1), transparent 70%), radial-gradient(60% 50% at 100% 100%, var(--g2), transparent 70%), var(--bg); }
+  .line:first-child { margin-top: 40px; padding-top: 120px; }
+  .line > * { position: relative; z-index: 1; }
+  /* clip, not hidden: hidden would make a scroll box and stop .side sticking */
+  .line { overflow-x: clip; }
+  .line { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; padding-inline: max(24px, (100% - 1240px) / 2); }
+  .side { align-self: start; position: sticky; top: 96px; }
+  .ln { margin: 0; font: 900 clamp(150px, 21vw, 320px)/.8 var(--disp); font-stretch: 58%; letter-spacing: .03em;
+    text-shadow: .03em .03em 0 color-mix(in srgb, var(--bg) 55%, var(--ink)), .06em .06em 0 color-mix(in srgb, var(--bg) 78%, var(--ink)); }
+  /* the line's releases, built by the script; the one being read is a key pressed up */
+  /* above the number: its letters are taller than its box and would take the first row's clicks */
+  .rail { position: relative; z-index: 1; margin-top: 30px; display: flex; flex-wrap: wrap; gap: 7px; max-width: 340px; }
+  .rail:has(a:only-child) { display: none; }
+  .rail a { min-width: 66px; text-align: center; padding: 7px 9px 6px; border-radius: 9px; text-decoration: none; font: 500 12px/1 var(--mono); letter-spacing: .04em;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 32%, transparent); transition: transform .3s cubic-bezier(.3, 1.9, .5, 1), background .15s, color .15s, box-shadow .15s; }
+  .rail a:hover { border-color: var(--ink); transform: translateY(-2px); }
+  .rail a[aria-current] { background: var(--ink); color: var(--bg); border-color: var(--ink); transform: translateY(-3px) rotate(-4deg) scale(1.12); box-shadow: 0 4px 0 color-mix(in srgb, var(--ink) 55%, #000); }
+  .rail :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+  /* a release: a slab on a side wall */
+  /* a slab is lighter than its world; on the dark worlds it leans to the world's ink */
+  .line { --card: color-mix(in srgb, var(--bg) 72%, #fff); }
+  .line.s3, .line.s6, .line.s8, .line.s11 { --card: color-mix(in srgb, var(--bg) 84%, var(--ink)); }
+  .rels { display: grid; gap: 34px; align-content: start; }
+  .release { position: relative; padding: 30px 34px 26px; border-radius: 28px; scroll-margin-top: 110px;
+    background: var(--card); box-shadow: 0 8px 0 color-mix(in srgb, var(--bg) 62%, #000);
+    --mut: color-mix(in srgb, var(--ink) 80%, var(--bg)); }
+  /* hung by hand: no two quite level */
+  .release:nth-child(odd) { rotate: -.3deg; }
+  .release:nth-child(even) { rotate: .35deg; }
+  .rhead { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 6px; }
+  .rhead h2 { margin: 0; font: 900 56px/.9 var(--disp); font-stretch: 72%; letter-spacing: -.01em; }
+  .rhead h2 a { text-decoration: none; }
+  .rhead h2 a:hover::after { content: "#"; margin-left: .1em; opacity: .4; }
+  .date { font: 500 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+  .tag { position: absolute; top: -16px; right: 28px; padding: 8px 14px 7px; border-radius: 10px; transform: rotate(4deg);
+    font: 800 15px/1 var(--disp); font-stretch: 120%; text-transform: uppercase; background: var(--hot); color: #1B0A03; box-shadow: 0 5px 0 #A3300A; }
+  .summary { margin: 10px 0 18px; font-size: 19px; line-height: 1.45; max-width: 60ch; }
+  .rhead + .summary:last-child { margin-bottom: 6px; color: var(--mut); font-size: 17px; }
+
+  .items, .feature ul, ul.list { list-style: none; }
+  .feature li, ul.list li { position: relative; padding-left: 24px; }
+  .feature li::before, ul.list li::before { content: ""; position: absolute; left: 3px; top: .55em; width: 8px; height: 8px; border-radius: 3px; background: var(--ink); transform: rotate(45deg); }
+  .items { margin: 18px 0 10px; padding: 0; display: grid; gap: 14px; }
+  .items li { position: relative; padding-left: 30px; color: var(--mut); }
+  .items li::before { content: ""; position: absolute; left: 2px; top: .42em; width: 12px; height: 12px; border-radius: 4px; background: var(--ink); transform: rotate(45deg); }
+  .items b { color: var(--ink); font-weight: 700; }
+  h4 { display: flex; align-items: center; gap: 12px; margin: 26px 0 0; font: 500 12px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--mut); }
+  h4::after { content: ""; flex: 1; border-top: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent); }
+  h4 + .items { gap: 8px; font-size: 15.5px; }
+  /* a fix is a small tick */
+  h4 + .items li::before { width: 6px; height: 11px; border-radius: 0; background: none; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; top: .3em; left: 5px; }
+
+  .feature { margin: 16px 0 6px; }
+  .feature h3 { margin: 0 0 4px; font: 800 19px/1.15 var(--disp); font-stretch: 105%; }
+  .feature p { margin: 0 0 6px; color: var(--mut); }
+  .feature ul, ul.list { margin: 8px 0 0; padding-left: 0; color: var(--mut); }
+  .feature li, ul.list li { margin: 3px 0; }
+  .shot { margin: 14px 0 6px; border-radius: 18px; overflow: hidden; border: 3px solid var(--ink); box-shadow: 0 8px 0 var(--ink); transform: rotate(-.6deg); transition: transform .4s cubic-bezier(.3, 1.5, .5, 1); background: var(--ink); }
+  .shot:hover { transform: none; }
+  .shot img { display: block; width: 100%; height: auto; }
+  figcaption { font: 500 12.5px/1.4 var(--mono); padding: 10px 14px; color: var(--bg); }
+  .dl { margin: 18px 0 4px; font-size: 15px; color: var(--mut); }
+  kbd { font: 500 .82em var(--mono); padding: .1em .45em; border-radius: 6px; border: 1.5px solid currentColor; }
+
+  /* The release the browser opened (#vX), or the newest one: turned over and lifted out. */
+  .release:target, main:not(:has(.release:target)) .line:first-child .release:first-child {
+    background: var(--ink); color: var(--bg); --mut: color-mix(in srgb, var(--bg) 78%, var(--ink)); box-shadow: 0 12px 0 color-mix(in srgb, var(--ink) 55%, #000), 0 50px 80px -30px rgba(0, 0, 0, .55);
+    transform: rotate(-.8deg); padding-top: 46px; }
+  :is(.release:target, main:not(:has(.release:target)) .line:first-child .release:first-child) :is(.items b, .feature h3) { color: var(--bg); }
+  .release:target li::before, main:not(:has(.release:target)) .line:first-child .release:first-child li::before { background: var(--bg); }
+  .release:target h4 + .items li::before, main:not(:has(.release:target)) .line:first-child .release:first-child h4 + .items li::before { background: none; border-color: var(--bg); }
+  :is(.release:target, main:not(:has(.release:target)) .line:first-child .release:first-child) h4::after { border-color: color-mix(in srgb, var(--bg) 30%, transparent); }
+  :is(.release:target, main:not(:has(.release:target)) .line:first-child .release:first-child) .rhead h2 { font-size: 88px; }
+  :is(.release:target, main:not(:has(.release:target)) .line:first-child .release:first-child) .rhead::before { content: "What's new in Arcane"; position: absolute; top: 20px; left: 34px;
+    font: 500 12px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--mut); }
+  :lang(ru) :is(.release:target, main:not(:has(.release:target)) .line:first-child .release:first-child) .rhead::before { content: "Что нового в Arcane"; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    h1 .thin { animation: slide .7s cubic-bezier(.2, .9, .3, 1) both; }
+    h1 .fat i { animation: drop .7s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(.12s + var(--i) * .09s); }
+    .jump li { animation: pop .45s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(.55s + var(--i) * .05s); }
+    .tickets a { animation: deal .7s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(.25s + var(--i) * .13s); }
+    .arcs path { animation: draw 1.6s cubic-bezier(.4, 0, .2, 1) both; animation-delay: calc(var(--i) * .07s); }
+    @supports (animation-timeline: view()) {
+      .release { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+      /* The number grows on its line's way in, not its own: it sticks, and its own way in never ends. */
+      .line { view-timeline: --line block; }
+      .ln { animation: grow linear both; animation-timeline: --line; animation-range: entry 0% entry 70%; }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) { .ticker div { animation: none; } }
+  @keyframes slide { from { translate: -8% 0; opacity: 0; } }
+  @keyframes drop { from { translate: 0 -30%; opacity: 0; } }
+  @keyframes pop { from { translate: 0 10px; opacity: 0; } }
+  @keyframes deal { from { translate: 0 40px; opacity: 0; } }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+  @keyframes rise { from { translate: 0 60px; rotate: 2deg; opacity: .2; } }
+  @keyframes grow { from { scale: .7; translate: -6% 0; opacity: .3; } }
+
+  footer { position: relative; margin-top: -56px; border-radius: 56px 56px 0 0; padding: 110px 24px 56px; text-align: center; background: var(--night); color: color-mix(in srgb, var(--cream) 70%, var(--night)); font-size: 15px; }
+  footer .big { margin: 0 0 18px; font: 900 clamp(48px, 9vw, 120px)/.9 var(--disp); font-stretch: 130%; text-transform: uppercase; color: var(--cream); }
+  footer .big a { text-decoration: none; }
+  footer .big em { font-style: normal; color: var(--hot); }
+
+  @media (max-width: 900px) {
+    .hero .in { grid-template-columns: minmax(0, 1fr); padding-bottom: 110px; }
+    .tickets { max-width: 520px; }
+    .line { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 110px; }
+    .side { position: static; display: flex; align-items: flex-end; gap: 18px; }
+    .rail { display: none; }
+    .arcs { right: -30%; bottom: -10%; width: 130vw; }
+    .ln { font-size: 150px; }
+  }
+  @media (max-width: 560px) {
+    .hero .in { width: calc(100% - 32px); padding-top: 40px; }
+    .release:nth-child(n) { rotate: none; }
+    .tickets a { padding: 18px 20px; }
+    .tickets a:first-child { padding: 26px 20px 22px; }
+    .tickets a:first-child b { font-size: 52px; }
+    .line { padding-inline: 16px; border-radius: 36px 36px 0 0; margin-top: -36px; padding-bottom: 90px; }
+    .ln { font-size: 120px; }
+    .release { padding: 24px 20px 20px; border-radius: 22px; }
+    .rhead h2 { font-size: 46px; }
+    :is(.release:target, main:not(:has(.release:target)) .line:first-child .release:first-child) { padding-top: 42px; transform: none; }
+    :is(.release:target, main:not(:has(.release:target)) .line:first-child .release:first-child) .rhead h2 { font-size: 64px; }
+    :is(.release:target, main:not(:has(.release:target)) .line:first-child .release:first-child) .rhead::before { left: 20px; }
+    .summary { font-size: 17.5px; }
+    .tag { right: 18px; }
+    footer { border-radius: 36px 36px 0 0; margin-top: -36px; }
+  }
+</style>
+<script data-goatcounter="https://meridianbrowser.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./"><svg viewBox="0 0 260 220" fill="currentColor" aria-hidden="true"><path d="M 130.0 8.6 L 145.1 33.4 L 72.3 103.5 Z M 152.5 45.6 L 165.9 67.7 L 6.7 211.4 L 43.7 150.5 Z M 172.2 77.9 L 253.3 211.4 L 214.3 211.4 L 136.2 111.3 Z M 93.3 143.0 L 45.7 211.4 L 22.4 211.4 Z"/></svg>Arcane</a>
+  <nav aria-label="Main">
+    <a class="ni" href="./#install">Install</a>
+    <a href="./#faq">Questions</a>
+    <a class="x" href="https://github.com/Undermove/meridian-browser">GitHub</a>
+    <a class="x" href="https://discord.gg/kuQRHfG39r">Discord</a>
+    <a class="lang-link" href="https://meridianbrowser.app/ru/changelog.html" hreflang="ru">Русский</a>
+  </nav>
+  <a class="go far" id="nav-go" href="./#install"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg></i><b>Download</b></a>
+</header>
+<header class="hero grain">
+  <div class="in">
+    <svg class="arcs" viewBox="0 0 1000 520" aria-hidden="true"><path style="--i:0" pathLength="1" d="M370 520A130 130 0 0 1 630 520"/><path style="--i:1" pathLength="1" d="M325 520A175 175 0 0 1 675 520"/><path style="--i:2" pathLength="1" d="M280 520A220 220 0 0 1 720 520"/><path style="--i:3" pathLength="1" d="M235 520A265 265 0 0 1 765 520"/><path style="--i:4" pathLength="1" d="M190 520A310 310 0 0 1 810 520"/><path style="--i:5" pathLength="1" d="M145 520A355 355 0 0 1 855 520"/><path style="--i:6" pathLength="1" d="M100 520A400 400 0 0 1 900 520"/><path style="--i:7" pathLength="1" d="M55 520A445 445 0 0 1 945 520"/><path style="--i:8" pathLength="1" d="M10 520A490 490 0 0 1 990 520"/></svg>
+    <div>
+      <h1 aria-label="What's new"><span class="thin" aria-hidden="true">What's</span> <span class="fat" aria-hidden="true"><i style="--i:0">n</i><i style="--i:1">e</i><i style="--i:2">w</i></span></h1>
+      <ul class="jump">
+        <li style="--i:0"><a class="s11" href="#line-1-9">1.9</a></li><li style="--i:1"><a class="s10" href="#line-1-8">1.8</a></li><li style="--i:2"><a class="s7" href="#line-1-7">1.7</a></li><li style="--i:3"><a class="s6" href="#line-1-6">1.6</a></li><li style="--i:4"><a class="s0" href="#line-1-5">1.5</a></li><li style="--i:5"><a class="s3" href="#line-1-4">1.4</a></li><li style="--i:6"><a class="s2" href="#line-1-3">1.3</a></li><li style="--i:7"><a class="s4" href="#line-1-2">1.2</a></li><li style="--i:8"><a class="s5" href="#line-1-1">1.1</a></li><li style="--i:9"><a class="s1" href="#line-1-0">1.0</a></li><li style="--i:10"><a class="s8" href="#line-0-6">0.6</a></li>
+      </ul>
+    </div>
+    <div class="tickets">
+      <a class="s0" style="--i:0" href="#v1.9.0"><i>Latest</i><b>1.9.0</b><small>Dec 12</small><span>The agent’s workplace: an agent works in its own tabs, says what it’s doing, closes them when it’s done, and you can take over at any moment.</span></a>
+      <a class="s3" style="--i:1" href="#v1.8.0"><b>1.8.0</b><small>Dec 11</small><span>Workbench 1.8: a chat can work in its own copy of the project, you can comment on lines of a diff, and a closed chat comes back with ⇧⌘T.</span></a>
+      <a class="s2" style="--i:2" href="#v1.7.3"><b>1.7.3</b><small>Dec 10</small><span>Workbench picks up after the usage limit, Ctrl+Tab goes through recent tabs as in Arc, and a crashed page says so.</span></a>
+    </div>
+  </div>
+</header>
+<div class="band" aria-hidden="true"><div class="ticker s9"><div><span>Spaces</span><span>Studio</span><span>Boost</span><span>Ask</span><span>Workbench</span><span>Split view</span><span>Peek</span><span>Spaces</span><span>Studio</span><span>Boost</span><span>Ask</span><span>Workbench</span><span>Split view</span><span>Peek</span></div></div></div>
+
+<main>
+
+<div class="line s11" id="line-1-9">
+  <div class="side"><p class="ln">1.9</p></div>
+  <div class="rels">
+
+<section class="release" id="v1.9.0">
+  <div class="rhead"><h2><a href="#v1.9.0">1.9.0</a></h2><span class="date">December 12, 2026</span><span class="tag">Latest</span></div>
+  <p class="summary">The agent’s workplace: an agent works in its own tabs, says what it’s doing, closes them when it’s done, and you can take over at any moment.</p>
+  <ul class="items">
+    <li><b>The agent’s own tabs.</b> Tabs an agent opens are marked with ✳ and grouped in the sidebar as “Claude · task”, with “N of 5”. A sixth tab replaces the agent’s oldest one, so it can’t flood your sidebar.</li>
+    <li><b>Closed when it’s done.</b> When the agent finishes, or its app disconnects, Arcane closes its tabs. A tab you clicked in or pinned stays and becomes yours. The toast has “Restore” if you want them back. The agent can’t close your tabs.</li>
+    <li><b>You see what it’s doing.</b> A bar above the agent’s tab says “✳ Claude · Clicking «Next»”, with “Take over” and Stop. The agent’s pointer moves to what it acts on, with a label like “Click · Next” or “Type · Address”.</li>
+    <li><b>Take over at any moment.</b> Click in the page or press “Take over” and the agent waits until you press “Hand back to Claude”. Stop ends its work and offers to close its tabs.</li>
+    <li><b>Site questions come to you.</b> When a site in the agent’s tab asks for your location, camera or notifications, the agent doesn’t answer. Control comes to you, and the bar says what the site is asking.</li>
+    <li><b>Agents check the account first.</b> Arcane’s guide for agents tells them to check which account is signed in before acting, and to call finish when they’re done.</li>
+    <li><b>A click in the Chats “+” menu is no longer lost.</b> Choosing an agent right after opening the menu sometimes did nothing; now it starts the chat.</li>
+  </ul>
+</section>
+
+  </div>
+</div>
+
+<div class="line s10" id="line-1-8">
+  <div class="side"><p class="ln">1.8</p></div>
+  <div class="rels">
+
+<section class="release" id="v1.8.0">
+  <div class="rhead"><h2><a href="#v1.8.0">1.8.0</a></h2><span class="date">December 11, 2026</span></div>
+  <p class="summary">Workbench 1.8: a chat can work in its own copy of the project, you can comment on lines of a diff, and a closed chat comes back with ⇧⌘T.</p>
+  <ul class="items">
+    <li><b>A chat with its own copy of the project.</b> Turn on “Own copy of the project” in the Chats “+” menu and the new chat works on its own branch in its own folder, so your files and the other chats stay as they are. Arcane brings over your .env files and installs dependencies first. When the chat starts its site, you can open it next to the chat. When you’re done, “Bring changes into the project…” merges them or opens a pull request.</li>
+    <li><b>Comment on lines of a diff.</b> Hover a changed line, press +, write a comment. “Send N comments” puts them all into the chat in one message.</li>
+    <li><b>⇧⌘T reopens the chat you closed.</b> Closing a chat no longer asks “Stop?”. For a minute the program keeps running out of sight, so Reopen or ⇧⌘T brings back the same terminal. Later it resumes the saved session.</li>
+    <li><b>⌘↑ / ⌘↓ jump between your messages.</b> Each message you sent is marked on the terminal’s edge, and ⌘↑ / ⌘↓ (or the ↑ ↓ buttons) take you to the previous or next one.</li>
+    <li><b>Programs come back after the Mac restarts.</b> A shell chat that was running something comes back after a restart. Programs that support it resume by themselves; for anything else, a banner offers “Run … again”.</li>
+    <li><b>Unread and Mute.</b> A chat that finished while you were elsewhere gets a blue dot until you open it. Mute a chat from its ⋯ menu: no notifications or sounds, and it isn’t counted on the app icon.</li>
+    <li><b>The context gauge is a battery.</b> Chats and tabs show how full the context is as a small battery with the percent beside it.</li>
+    <li><b>Agents get more done per call.</b> Agents can run up to 20 steps in one call, see what an action caused (a new tab, a dialog, a download), and wait until something is gone or the URL changes.</li>
+    <li><b>A Claude Code plugin.</b> Run <code>/plugin install meridian --marketplace Undermove/meridian-browser</code> to teach Claude Code when and how to use Arcane.</li>
+  </ul>
+</section>
+
+  </div>
+</div>
+
+<div class="line s7" id="line-1-7">
+  <div class="side"><p class="ln">1.7</p></div>
+  <div class="rels">
+
+<section class="release" id="v1.7.3">
+  <div class="rhead"><h2><a href="#v1.7.3">1.7.3</a></h2><span class="date">December 10, 2026</span></div>
+  <p class="summary">Workbench picks up after the usage limit, Ctrl+Tab goes through recent tabs as in Arc, and a crashed page says so.</p>
+  <ul class="items">
+    <li><b>Workbench continues after the usage limit.</b> When an agent stops at its usage limit, its tab shows ⏸ and the time the limit resets, and a minute after that Arcane tells it to continue. Changed your mind? “Don’t continue” in the chat’s settings. It works while Arcane is open.</li>
+    <li><b>Ctrl+Tab goes through recently used tabs, as in Arc.</b> A quick Ctrl+Tab takes you back to the last tab and the next one returns. Hold Ctrl and press Tab again to go further back; Ctrl+⇧Tab goes the other way. ⌥⌘↓/↑ still step through the sidebar.</li>
+    <li><b>A crashed page says so.</b> When a page stops working (for example, it ran out of memory), the tab now says “This page stopped working” with a Reload button, instead of a grey card. In Little windows it used to look stuck.</li>
+    <li><b>Copying works on Windows.</b> Copying an answer in the command bar and a link in the Library puts it on the clipboard again.</li>
+    <li><b>Peek: ⌘O and ⌥⌘O.</b> ⌘O opens a Peek as a tab and ⌥⌘O picks its space, as in a Little window.</li>
+    <li><b>Import from another browser in Settings.</b> Settings › Get started can now bring in Chrome, Edge, Yandex, Brave, Firefox or Safari.</li>
+    <li><b>Ask (⌘J) keeps a chat per tab and site.</b> Switch tabs and the chat steps aside, then comes back with its tab. “New chat” is a button now, and ⌘K works in the panel.</li>
+    <li><b>Agents can be allowed your Desktop, Documents and Downloads.</b> macOS now asks instead of silently refusing, and Workbench tells you when an agent needs Files and Folders access.</li>
+    <li><b>Chats keep their settings after a restart.</b> Workbench chats keep their secrets, secret-file guard and Remote Control mark after Arcane restarts.</li>
+    <li><b>Tidier chat list.</b> A chat’s ⋯ no longer covers its time and shortcut.</li>
+    <li><b>Security.</b> On Windows, exporting passwords never writes through a planted link, and the MCP bridge talks only to Arcane. The exported passwords file is wiped from memory after it is written.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.7.2">
+  <div class="rhead"><h2><a href="#v1.7.2">1.7.2</a></h2><span class="date">December 7, 2026</span></div>
+  <p class="summary">Agents keep working in the background after you quit, and Workbench terminals fit, remember and edit like Terminal.</p>
+  <ul class="items">
+    <li><b>Agents keep working in the background.</b> Quit Arcane while Workbench agents are working and it asks first: keep them working, or stop them and quit. An icon by the clock lists them and can stop them, and a notification tells you when an agent finishes or waits for you. Choose in Settings → AI → Workbench, “When I quit Arcane”.</li>
+    <li><b>Workbench terminals fit their panel.</b> The terminal uses the full width again, including after a restart.</li>
+    <li><b>zsh remembers.</b> Commands you type in a Workbench terminal go to your own zsh history and come back as grey suggestions as you type; → takes one.</li>
+    <li><b>Resumed chats just continue.</b> A chat you resume goes on where it stopped, without a stray “continue” or “/rename” typed into it.</li>
+    <li><b>Terminal keys work like Terminal and iTerm.</b> ⌥←/→ jump a word, ⌘←/→ go to the start or end of the line, ⌥⌫ deletes a word and ⌘⌫ the whole line.</li>
+    <li><b>Little window: ⌘O and ⌥⌘O.</b> ⌘O opens the page in Arcane, in your space; ⌥⌘O picks the space, as in Arc. The button lights up when you press them.</li>
+    <li><b>Screenshots dragged from the corner thumbnail reach the agent.</b> A screenshot or recording dragged straight from macOS’s thumbnail into a Workbench terminal arrives as a file the agent can read.</li>
+    <li><b>Fixed a crash.</b> The browser no longer crashes after a frame navigates inside a cross-site iframe.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.7.1">
+  <div class="rhead"><h2><a href="#v1.7.1">1.7.1</a></h2><span class="date">December 7, 2026</span></div>
+  <p class="summary">Security fixes: you see exactly what an agent will type, what “Always allow” saves, and styles an agent writes wait for your OK.</p>
+  <ul class="items">
+    <li><b>You see exactly what an agent will type.</b> When an agent asks to type into a Workbench terminal, or to open one and run a command, the approval shows the whole text: every line break, hidden characters as visible marks, the length, and whether Enter will be pressed.</li>
+    <li><b>“Always allow” says what it saves.</b> The permission card’s “Always allow” (and “Allow for this session” in Mission Control, “Always allow for this task” in Studio) lists the rules it will save, in words, before you click.</li>
+    <li><b>Styles an agent writes wait for your OK.</b> A style or other file an agent writes into your Workbench customizations applies only after you click Use it on its change card. Your own edits in Customize work as before.</li>
+    <li><b>Workbench git buttons don’t run a downloaded repository’s hooks.</b> Commit, Switch, Pull, Push and PR checkout in the Source Control panel no longer run scripts a cloned repository brings with it.</li>
+    <li><b>Exported passwords are yours only.</b> The passwords file you export can be read only by your user account.</li>
+    <li><b>Clear site data works.</b> The page reloads and the control responds; before, nothing happened.</li>
+    <li><b>Fewer crashes.</b> No crash when agent access is switched on and off quickly, when the AI service sends a malformed answer, or when importing open tabs from Chrome with a damaged session file.</li>
+    <li><b>Russian:</b> the app menu’s Quit and End Agents is translated.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.7.0">
+  <div class="rhead"><h2><a href="#v1.7.0">1.7.0</a></h2><span class="date">December 5, 2026</span></div>
+  <p class="summary">Agents keep running after Arcane quits, updates or crashes, Quit and End Agents to stop them, and Workbench tools over MCP.</p>
+  <ul class="items">
+    <li><b>Agents keep running after you quit.</b> Workbench chats now run in a small background process of their own, the session host, so a normal Quit (⌘Q), an update or a crash of Arcane no longer stops them. When Arcane opens again, each chat is back in its tab with its name, its permission mode and everything it printed meanwhile, and its output keeps coming. After a restart of the Mac, chats come back through Resume as before. The session host is Mac-only for now; on Windows chats still stop with Arcane and come back through Resume.</li>
+    <li><b>Quit and End Agents.</b> To stop them, choose Arcane › Quit and End Agents: it ends every running chat and terminal in the Workbench, then quits.</li>
+    <li><b>Updates don’t stop agents.</b> An update installs while your chats run. They stay with the session host they started on, which keeps serving them until they end; new chats start on the updated one.</li>
+    <li><b>Agents drive the Workbench over MCP.</b> Six tools, workbench_list, workbench_open, workbench_split, workbench_read, workbench_send and workbench_wait, let an agent open a shell or a chat in a project, split terminals, type into them, read the screen or the output, and wait for a status, a line of output or the end. They follow the access level you gave the agent. The API is described at <a href="https://meridianbrowser.app/workbench-mcp/">meridianbrowser.app/workbench-mcp</a>.</li>
+    <li><b>Programs report their status (OSC 7501).</b> A program in a Workbench terminal that reports working, blocked or done through OSC 7501 gets the same dot in the Chats list and the same row in Mission Control as a Claude Code chat.</li>
+    <li><b>Also:</b> on Windows, a project’s own MCP servers from Claude Code’s settings now show in the chat’s server list.</li>
+  </ul>
+</section>
+
+  </div>
+</div>
+
+<div class="line s6" id="line-1-6">
+  <div class="side"><p class="ln">1.6</p></div>
+  <div class="rels">
+
+<section class="release" id="v1.6.0">
+  <div class="rhead"><h2><a href="#v1.6.0">1.6.0</a></h2><span class="date">December 5, 2026</span></div>
+  <p class="summary">Jump between chats from the keyboard, edits and pull requests per chat, Project health, and macOS permissions for agents.</p>
+  <ul class="items">
+    <li><b>Jump to chat.</b> ⌘J in the Workbench opens Jump to chat: type to filter, ↑↓ to choose, Return to open. If nothing matches, Return starts a new Claude Code chat with what you typed as its first message. ⌘1…⌘9 switch straight to the first nine chats; the Chats list shows their keys.</li>
+    <li><b>Edits per chat.</b> Arcane knows which chat changed which file, from Claude Code’s own hooks. A chat’s row says «3 files», and a click shows only those changes. Changes groups what isn’t committed by chat, with «+» to stage one chat’s files. Files marks changed files with a dot, the editor says which chat changed the file, and a diff has «Ask the chat about this». Everything Source Control did is still there: stage, discard, commit, pull and push, branches, pull requests, recent commits.</li>
+    <li><b>Pull requests inside the Workbench.</b> A click on a pull request opens it over the editor: its files, a side-by-side diff, checks and Open on GitHub. Review with Claude starts a chat that reviews it; the findings show under the diff, and one click sends them to the chat that made the pull request.</li>
+    <li><b>Project health.</b> A Health chip at the bottom of the Workbench checks how the project is set up for Claude Code: a CLAUDE.md that shouts in capitals, .env files agents can read, ~/.ssh not denied, the sandbox off, no hook or CI that runs the tests, old model names. Each finding says why and where, with an example. Fix with Claude starts a chat that fixes it; Ignore hides it.</li>
+    <li><b>macOS permissions for agents.</b> Workbench agents now start through «Arcane Agents», a small helper inside Arcane, so Screen Recording, Accessibility, Full Disk Access and Automation are given to agents on their own, apart from Arcane. When an agent runs into a refusal, Arcane says which permission it needs and opens that list in System Settings. Customize › Agent permissions shows them all.</li>
+    <li><b>Mission Control folds subagents.</b> Subagents fold under their session with a count, such as «2 subagents · 1 working · 1 done». The working and waiting ones still show while folded.</li>
+  </ul>
+</section>
+
+  </div>
+</div>
+
+<div class="line s0" id="line-1-5">
+  <div class="side"><p class="ln">1.5</p></div>
+  <div class="rels">
+
+<section class="release" id="v1.5.11">
+  <div class="rhead"><h2><a href="#v1.5.11">1.5.11</a></h2><span class="date">December 4, 2026</span></div>
+  <p class="summary">Restart a chat in place, open it on your phone, readable names in Resume, and a safer move from Arc.</p>
+  <ul class="items">
+    <li><b>Sessions by their names in Resume.</b> The Resume list shows each Claude Code session by its name: the one you gave it with /rename or by renaming its tab, or else the title Claude gave it. Sessions that began the same way no longer look alike; the first message stays underneath in gray.</li>
+    <li><b>Restart session.</b> Every Workbench chat has a ⋯ menu, on its row in Chats, on the strip above the terminal, or with a right click: Rename, Restart session, Open on phone, Chat settings… and Close. Restart session continues the same conversation in the same place; if the agent is in the middle of work, Arcane asks first.</li>
+    <li><b>Open on phone.</b> For a Claude Code chat, Open on phone shows a QR code of the session’s Remote Control link, made on your computer. Scan it to carry on in the Claude app. If Remote Control is off, one button turns it on and shows the code.</li>
+    <li><b>A hint when MCP servers change.</b> Connect an MCP server to Claude Code while a chat is open, and that chat says it started before the server, so Claude doesn’t see it yet. Restart session fixes that and keeps the conversation.</li>
+    <li><b>No false Safe Mode.</b> Opening or restoring several Workbench tabs at once no longer brings one of them up in Safe Mode after a normal restart.</li>
+    <li><b>Safer move from Arc.</b> If the «Arc Safe Storage» key doesn’t fit Arc’s data, Arcane says so plainly and brings nothing in, instead of importing scrambled sign-ins. Arc’s bookmarks come over as a Bookmarks folder in each profile’s first space. The preview counts your history and says how many pinned tabs stay behind. Boosts and Easels can’t move: export Easels in Arc (Library › Easels) before Arc stops on December 22.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.10">
+  <div class="rhead"><h2><a href="#v1.5.10">1.5.10</a></h2><span class="date">December 4, 2026</span></div>
+  <p class="summary">Crash reports you approve, ⌘W as in Arc, the welcome tour in your language and Chromium 159.0.8154.76.</p>
+  <ul class="items">
+    <li><b>Crash reports, only if you say so.</b> If Arcane closes unexpectedly, the next start asks once whether to send a report to the developers. Nothing leaves your computer until you press «Send».</li>
+    <li><b>⌘W as in Arc.</b> Closing a tab shows the next one below it in the sidebar, or the one above, instead of jumping to an unrelated tab or another space.</li>
+    <li><b>The welcome tour in your language.</b> The first run speaks the language of your computer, Russian or English, without mixing them. Long names end in «…» instead of broken characters, and no sentence repeats after «Back».</li>
+    <li><b>Safari’s open tabs come too.</b> Moving in from Safari brings its open tabs into Today, along with bookmarks and history. Private windows stay behind.</li>
+    <li><b>Workbench in dark.</b> The Calm look of the Workbench follows Arcane’s dark theme: no more light page under a dark browser.</li>
+    <li><b>Agents install without an admin password.</b> Codex and other agents installed from the Workbench go into your own folder, so the install no longer fails with a permissions error.</li>
+    <li><b>Link previews on Shift alone.</b> A preview opens only when you hold Shift by itself over a link, not while typing or with other keys pressed. A page with nothing to summarize shows no card.</li>
+    <li><b>Library in the sidebar.</b> Library opens in the sidebar’s place, as in Arc.</li>
+    <li><b>Moving in from Chrome no longer crashes.</b> Sign-ins Chrome marked «Never save» used to close Arcane right after you allowed access to the keychain; now they come over as sites only.</li>
+    <li><b>Chromium 159.0.8154.76.</b> The newest fixes from Chrome.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.9">
+  <div class="rhead"><h2><a href="#v1.5.9">1.5.9</a></h2><span class="date">December 3, 2026</span></div>
+  <p class="summary">Passwords in Arcane, a Library as in Arc, and import from Yandex Browser.</p>
+  <ul class="items">
+    <li><b>Passwords in Arcane.</b> Under a new-password field Arcane suggests a strong one and saves it on this computer, saying plainly that it is not in Google Passwords. «Also add to Google Passwords…» takes three steps with a file. Settings › Passwords lists them all.</li>
+    <li><b>Library, as in Arc.</b> A button next to Downloads: Media, Downloads by day with previews, Spaces, Boosts, Archived Tabs and Easels.</li>
+    <li><b>Import from Yandex Browser</b> on Mac and Windows: profiles, bookmarks, open tabs and sign-ins. Its passwords stay behind (Yandex locks them with its own key); you can import them from a file.</li>
+    <li><b>Studio works through any agent you have</b>: Claude Code, Codex, OpenCode, Copilot, Gemini, Qwen Code, Cursor and more.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.8">
+  <div class="rhead"><h2><a href="#v1.5.8">1.5.8</a></h2><span class="date">December 2, 2026</span></div>
+  <p class="summary">Grab the window anywhere along its top, as in Arc, and Windows catches up.</p>
+  <ul class="items">
+    <li><b>Move the window by its whole top band.</b> As tall as the traffic lights, across the full width, with the sidebar shown or hidden. Press and drag to move the window; a plain click still goes to the page, so a site's header keeps working.</li>
+    <li><b>Windows gets 1.5.6 and 1.5.7:</b> every finished feature on, <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> for Workbench chats, the Designer tools switch, agents in a hidden window.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.7">
+  <div class="rhead"><h2><a href="#v1.5.7">1.5.7</a></h2><span class="date">December 2, 2026</span></div>
+  <p class="summary">Grab the window by the top of the page, and switch chats with ⌥↑ / ⌥↓.</p>
+  <ul class="items">
+    <li><b>A bigger strip to move the window.</b> The top edge of the page moves the window too, like in Arc, with the sidebar shown or hidden.</li>
+    <li><b>Switch Workbench chats with <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd></b>, like in Slack and Telegram. <kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd> still work.</li>
+    <li><b>The loupe shows up only while designer tools are open.</b> Holding <kbd>⌥</kbd> on a page does nothing until you open them with <kbd>⇧⌘X</kbd>. The first time it appears, it says what it is and how to turn it off.</li>
+    <li><b>Designer tools have a switch in Settings.</b> On for designers and developers, off for managers and everyday browsing.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.6">
+  <div class="rhead"><h2><a href="#v1.5.6">1.5.6</a></h2><span class="date">December 2, 2026</span></div>
+  <p class="summary">Everything that was ready is on for everyone, and the window moves by its top edge.</p>
+  <ul class="items">
+    <li><b>Move the window by its top edge.</b> A thin strip above the page drags the window, with the sidebar shown or hidden, like in Arc. Double-click it to zoom.</li>
+    <li><b>Designer tools for everyone.</b> <kbd>⇧⌘X</kbd> opens them on any page: the site's colors and fonts, contrast, the loupe, a snapshot of an element, the phone view.</li>
+    <li><b>Studio, link previews, Tidy Today, other agents and the Chats list are simply on</b>, with no switches or «preview» marks. Settings keep one switch: Safe mode.</li>
+    <li><b>Agents carry on after a restart</b> by themselves, without asking.</li>
+    <li><b>Agents work in a hidden window and with the screen locked.</b></li>
+    <li><b>Sharp site icons on favorite tiles</b>: the largest icon the site has.</li>
+    <li><b>About Arcane checks for updates with Arcane's own updater</b> (thanks to aatumaykin).</li>
+  </ul>
+  <h4>Fixed</h4>
+  <ul class="items">
+    <li>Cursor in Ask said it wasn't signed in while Settings showed it ready.</li>
+    <li>A link opened in the background from a pinned tab now becomes a Today tab, not a Peek (thanks to aatumaykin).</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.5">
+  <div class="rhead"><h2><a href="#v1.5.5">1.5.5</a></h2><span class="date">December 1, 2026</span></div>
+  <p class="summary">Everything Claude changed for you, in one list you can switch off.</p>
+  <ul class="items">
+    <li><b>Your changes in one list.</b> Customize › Your changes shows every change Claude made for you — styles, settings, plugins — each with a switch to turn it off and back on, and Undo. Styles and settings you wrote by hand are there too.</li>
+    <li><b>Keep or Undo.</b> After Claude changes something, a small card asks whether to keep it.</li>
+  </ul>
+  <h4>Fixed</h4>
+  <ul class="items">
+    <li>Site icons on pinned tiles are full size again (1.5.4 made them too small).</li>
+    <li>The «Review my changes» plugin that 1.5.3 switched on by itself is removed if you never edited it.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.4">
+  <div class="rhead"><h2><a href="#v1.5.4">1.5.4</a></h2><span class="date">November 30, 2026</span></div>
+  <p class="summary">Two crash fixes, Pi in Ask, and a tidier Workbench.</p>
+  <ul class="items">
+    <li><b>Pi in Ask.</b> Pi answers Ask under «Other agents» with the providers you set up in it, and OpenCode 2 answers on its own (macOS; thanks to aatumaykin).</li>
+    <li><b>The Workbench top bar always fits.</b> Review changes and Open site shrink to an icon with a count, then fold into «…»; the Studio / Workbench switch never covers anything.</li>
+    <li><b>Previous / next chat</b> with <kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd> (Alt+Shift+↑/↓) in the Chats list, even from the terminal.</li>
+    <li><b>«Review my changes» waits to be added</b> in Customize › Plugins instead of switching itself on.</li>
+    <li><b>Sharper site icons</b> on pinned tiles.</li>
+  </ul>
+  <h4>Fixed</h4>
+  <ul class="items">
+    <li>A crash when a page navigated while autofill suggestions were open under a field (sending a sign-in form, say).</li>
+    <li>A crash a minute after launch when moving in from Chrome (thanks to aatumaykin).</li>
+    <li>An empty gap before a chat’s icon in the Chats list.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.3">
+  <div class="rhead"><h2><a href="#v1.5.3">1.5.3</a></h2><span class="date">November 30, 2026</span></div>
+  <p class="summary">Studio for designers and managers, agents with their own marks, and a calmer Boost.</p>
+  <ul class="items">
+    <li><b>Studio for designers and managers.</b> Pick «Designer» or «Manager» in the first-run tour and Arcane opens Studio: a chat with Claude next to the site you are changing, point at anything and say what to change, your Figma file opened beside it, and the app Claude builds running next to the chat in a phone frame or full width. Pick the model (Opus, Sonnet, Haiku) right under the chat. Turn it on or off any time in Settings › AI.</li>
+    <li><b>Studio on Claude Pro uses Sonnet.</b> New Studio tasks start with Sonnet on the Pro plan, so its limits last longer; a model you picked in Claude Code stays.</li>
+    <li><b>Agents’ marks.</b> Each agent in the Workbench has its own mark in its maker’s colour and its name on the session, and one that isn’t installed installs with one button.</li>
+    <li><b>Recent projects and a simpler Customize.</b> The Workbench lists folders you worked in with Claude Code, Codex, VS Code, Cursor, Windsurf and JetBrains IDEs; Customize starts with three looks and one field.</li>
+    <li><b>Boost’s Improve is one button again</b>: the site less distracting in one quick round, and Improve with AI does what you ask.</li>
+    <li><b>Studio tasks.</b> Every Claude Code session is a task: reopen earlier ones from Past tasks, rename one by clicking its title. Stop really stops, and a question from Claude always comes as a card you can answer. The site opens at half the window and sits with Studio in one row in Pinned; pick the site for the examples yourself. Your hand edits and Claude&#8217;s changes share one Boost.</li>
+    <li><b>A light trackpad tap</b> at moments of Arcane&#8217;s own interface: picking a role, the before/after slider, the loupe, the colour picker (macOS).</li>
+  </ul>
+  <h4>Fixed</h4>
+  <ul class="items fixed">
+    <li>A Workbench terminal could crash Arcane on the Mac.</li>
+    <li>A tab you moved out of a Peek no longer goes back over the page it came from.</li>
+    <li>Arcane no longer leaves a copy of itself in the temporary folder after each launch.</li>
+    <li>Import from Another Browser works from the Arcane menu again.</li>
+    <li>Moving in from Arc no longer adds spaces you didn’t ask for, nor an empty extra profile; the AI’s suggestions after a move are offered, not added.</li>
+    <li>On Windows, Improve with AI works with Claude Code installed from npm.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.2">
+  <div class="rhead"><h2><a href="#v1.5.2">1.5.2</a></h2><span class="date">November 26, 2026</span></div>
+  <p class="summary">Claude connects on the first run, AI accounts per space are redone, and the Workbench is tidier.</p>
+  <ul class="items">
+    <li><b>Claude connects on the first run.</b> Arcane finds the newest Claude Code on your computer, signs it in right in the tour if needed, connects Claude Desktop and checks that it worked, and says plainly if something didn’t.</li>
+    <li><b>AI accounts per space, redone.</b> Name your accounts, see which are signed in, pick one per space in Settings › AI and add another with one button; Resume lists sessions from every account.</li>
+    <li><b>Connect works with editor extensions.</b> Codex and Copilot in VS Code and Visual Studio on Windows connect too, and Connect shows what is already connected.</li>
+    <li><b>A tidier Workbench.</b> Tabs show the session’s name; account, permissions, browser access, Remote Control and secrets are now in one ⚙ panel, and after Resume you can Restore as it was.</li>
+    <li><b>Tabs behave.</b> Clicking a ⌘T suggestion opens it, a space’s pinned tabs collapse from its name, tabs no longer fall asleep on a timer and Discord keeps you signed in.</li>
+  </ul>
+  <h4>Fixed</h4>
+  <ul class="items fixed">
+    <li>A crash after leaving a tab in reading mode.</li>
+    <li>Emoji garbling the Workbench terminal.</li>
+    <li>On Windows, Boost works with contrast themes and the import no longer shows a Mac dialog.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.1">
+  <div class="rhead"><h2><a href="#v1.5.1">1.5.1</a></h2><span class="date">November 26, 2026</span></div>
+  <ul class="items">
+    <li><b>Arcane no longer closes on its own.</b> Since 1.4, some of Chromium’s own checks could close the whole browser; now they’re only logged, as in Chrome.</li>
+    <li><b>Improve with AI in every space.</b> The Boost button works in every space, including spaces with their own profile.</li>
+  </ul>
+</section>
+
+<section class="release" id="v1.5.0">
+  <div class="rhead"><h2><a href="#v1.5.0">1.5</a></h2><span class="date">November 26, 2026</span></div>
+  <ul class="items">
+    <li><b>See what you share in a call.</b> The tab you share shows a monitor and the call tab is marked on air; click either to switch back or stop sharing.</li>
+    <li><b>Boost colours repaint the page.</b> Your two colours repaint the page instead of laying a filter over it.</li>
+    <li><b>Cleaner links and pages.</b> Copied links come without tracking tails like utm_ and fbclid, and cookie banners are hidden with scrolling restored.</li>
+    <li><b>Context Insights explains the cost.</b> It points out the most expensive moments of a session.</li>
+  </ul>
+</section>
+
+  </div>
+</div>
+
+<div class="line s3" id="line-1-4">
+  <div class="side"><p class="ln">1.4</p></div>
+  <div class="rels">
+
+<section class="release" id="v1.4.0">
+  <div class="rhead"><h2><a href="#v1.4.0">1.4</a></h2><span class="date">November 26, 2026</span></div>
+  <p class="summary">Arcane moves to Chromium 159, the current Chrome stable, with its security fixes. We recommend updating. AI accounts per space: if you have more than one Claude, Codex, Copilot or Gemini account, choose which one each space uses (right-click a space › AI Accounts); Arcane never handles your sign-in itself. Settings › AI is shorter.</p>
+</section>
+
+  </div>
+</div>
+
+<div class="line s2" id="line-1-3">
+  <div class="side"><p class="ln">1.3</p></div>
+  <div class="rels">
+
+<section class="release" id="v1.3.0">
+  <div class="rhead"><h2><a href="#v1.3.0">1.3</a></h2><span class="date">November 25, 2026</span></div>
+  <p class="summary">Workbench agents keep working when you close the Workbench tab or restart Arcane, and come back with the same session, mode and model. Customize the Workbench with examples to click, Designer mode and Minimal presets, and tabs on the left. Fewer questions about secret files. Agents upload through a site’s own button, press keys reliably and work only in the spaces you choose. Live folders from a feed or a GitHub search; a sleeping tab shows a moon.</p>
+</section>
+
+  </div>
+</div>
+
+<div class="line s4" id="line-1-2">
+  <div class="side"><p class="ln">1.2</p></div>
+  <div class="rels">
+
+<section class="release" id="v1.2.1">
+  <div class="rhead"><h2><a href="#v1.2.1">1.2.1</a></h2><span class="date">November 25, 2026</span></div>
+  <p class="summary">Try it with Claude: the “new look” card opens a page that always loads, and “Allow for this task” lets Claude finish without asking on every site. Pick the space right from the little window and from Peek with one Open in ▾ button; right-click a tab › Open in Space keeps a copy in another space. Workbench asks about secret files only when a command really reads one, and Mission Control has Allow and Block right in its list.</p>
+</section>
+
+<section class="release" id="v1.2.0">
+  <div class="rhead"><h2><a href="#v1.2.0">1.2</a></h2><span class="date">November 25, 2026</span></div>
+  <p class="summary">Move in from Brave, Edge, Vivaldi, Opera, Firefox and Safari. The first run explains each macOS question before it appears and moves Arcane into Applications by itself. Send a report in one click, seeing exactly what's in it. ⌘T answers instantly: calculator, currency, time in other cities, translate, commands by name, site search with Tab or !bangs. Select several tabs at once, put a tab to sleep, Reader view, back up your spaces. Context Insights for Codex, OpenCode, Qwen, Gemini and Copilot. Fixes a crash when moving in from Chrome and similar browsers.</p>
+</section>
+
+  </div>
+</div>
+
+<div class="line s5" id="line-1-1">
+  <div class="side"><p class="ln">1.1</p></div>
+  <div class="rels">
+
+<section class="release" id="v1.1.0">
+  <div class="rhead"><h2><a href="#v1.1.0">1.1</a></h2><span class="date">November 25, 2026</span></div>
+  <p class="summary">Try it with Claude: Arcane finds Claude on your computer, sets it up in one click and gives you ready-made things to try: give any site a new look, collect design trends from Pinterest into a moodboard, get a senior designer’s critique, tidy your tabs, or ask what else Arcane can do. Connect Cursor, VS Code, Windsurf, Copilot CLI, Gemini CLI, Qwen Code, Goose, Amp and Factory Droid in one click. Moving in from Arc comes first on the first run.</p>
+</section>
+
+  </div>
+</div>
+
+<div class="line s1" id="line-1-0">
+  <div class="side"><p class="ln">1.0</p></div>
+  <div class="rels">
+
+<section class="release" id="v1.0.1">
+  <div class="rhead"><h2><a href="#v1.0.1">1.0.1</a></h2><span class="date">November 24, 2026</span></div>
+  <p class="summary">Connect OpenCode to Arcane with one click, in Settings › AI or on first run: your own opencode.jsonc stays as it is. OpenCode 2.x answers in Ask again. Right-click any page › Ask AI About This Page.</p>
+</section>
+
+<section class="release" id="v1.0.0">
+  <div class="rhead"><h2><a href="#v1.0.0">1.0</a></h2><span class="date">November 24, 2026</span></div>
+  <p class="summary">Arcane is now signed by Apple and notarized: macOS opens it with no warnings. After updating, macOS asks for access to “Arcane Safe Storage”: press Always Allow, so you stay signed in to your sites and it doesn’t ask again. Coming from 0.6.29 or earlier? Download 1.0 from this site, your data stays.</p>
+</section>
+
+  </div>
+</div>
+
+<div class="line s8" id="line-0-6">
+  <div class="side"><p class="ln">0.6</p></div>
+  <div class="rels">
+
+<section class="release" id="v0.6.30">
+  <div class="rhead"><h2><a href="#v0.6.30">0.6.30</a></h2><span class="date">November 24, 2026</span></div>
+  <p class="summary">Gets Arcane ready for its Apple-signed version: install this update, and the next one arrives through the usual Update button, with no reinstall. Nothing else changes.</p>
+</section>
+
+<section class="release" id="v0.6.29">
+  <div class="rhead"><h2><a href="#v0.6.29">0.6.29</a></h2><span class="date">November 24, 2026</span></div>
+  <p class="summary">The floating sidebar stays open while you reach for the window buttons. A newly connected agent starts by asking before each action. Safety and reliability improvements: we recommend updating.</p>
+</section>
+
+<section class="release" id="v0.6.28">
+  <div class="rhead"><h2><a href="#v0.6.28">0.6.28</a></h2><span class="date">November 23, 2026</span></div>
+  <p class="summary">A Claude Code tab in Workbench can restart with bypass permissions: it asks first and continues the same session.</p>
+</section>
+
+<section class="release" id="v0.6.27">
+  <div class="rhead"><h2><a href="#v0.6.27">0.6.27</a></h2><span class="date">November 23, 2026</span></div>
+  <p class="summary">See what a Claude Code session cost over time. Restarting Claude from the first run leaves a first request ready. Safety and reliability improvements: we recommend updating.</p>
+</section>
+
+<section class="release" id="v0.6.26">
+  <div class="rhead"><h2><a href="#v0.6.26">0.6.26</a></h2><span class="date">November 23, 2026</span></div>
+  <p class="summary">See which tab you're sharing in a call and switch it from the sidebar. Boost colours now recolour a site's accents and keep white, text and pictures.</p>
+</section>
+
+<section class="release" id="v0.6.25">
+  <div class="rhead"><h2><a href="#v0.6.25">0.6.25</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">Agent access always follows your Settings, even with spaces that have their own profile.</p>
+</section>
+
+<section class="release" id="v0.6.24">
+  <div class="rhead"><h2><a href="#v0.6.24">0.6.24</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">Agents can see a background tab they work in without taking over your screen.</p>
+</section>
+
+<section class="release" id="v0.6.23">
+  <div class="rhead"><h2><a href="#v0.6.23">0.6.23</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">AI answers show real tables, and setup messages say what to do next.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Tables in AI answers</h3>
+      <p>Comparisons and price lists now appear as tidy tables instead of raw text. If no AI is set up, Arcane names the options, including Claude Code and Codex. On Windows, the first run says plainly to reopen Claude after connecting it.</p>
+    </div>
+  </div>
+</section>
+
+<section class="release" id="v0.6.22">
+  <div class="rhead"><h2><a href="#v0.6.22">0.6.22</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">The first start finds Claude on your computer and sets Arcane up with one Yes.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Set up with one Yes</h3>
+      <p>Arcane finds Claude Code, Codex or Claude Desktop, connects them and suggests spaces and favorites. Nothing changes until you agree, and Undo brings it back.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Small fixes</h3>
+      <p>Image paths with spaces open in the terminal, and the agent buttons in Workbench no longer miss a click.</p>
+    </div>
+  </div>
+
+</section>
+
+<section class="release" id="v0.6.21">
+  <div class="rhead"><h2><a href="#v0.6.21">0.6.21</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">Connect Claude in one click, and see images right from the Workbench terminal.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Connect an agent in one click</h3>
+      <p>Press Connect and the agent can use Arcane right away. An agent you connected earlier asks once in the browser: Allow or Deny, no trip to Settings.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Images and copying in the terminal</h3>
+      <p>Image paths open in a large viewer, recent images sit as thumbnails, and a right click has Copy, Paste, Clear and Copy Last Answer for the agent’s whole reply.</p>
+    </div>
+  </div>
+
+</section>
+
+<section class="release" id="v0.6.20">
+  <div class="rhead"><h2><a href="#v0.6.20">0.6.20</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">See where a split will land, a softly grained sidebar, and Git changes right next to your files.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Choose the side of a split</h3>
+      <p>Hold a tab over another: an empty half shows where it will land. Move left or right, then let go.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Changes beside Files in Workbench</h3>
+      <p>Git moved to the left pane. See what isn't committed, what the branch changed and its pull request, including a repository your agent worked in outside the project, which opens for viewing.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>A grained sidebar</h3>
+      <p>Spaces now have a fine grain by default. Turn it off in Edit Theme.</p>
+    </div>
+  </div>
+</section>
+
+<section class="release" id="v0.6.19">
+  <div class="rhead"><h2><a href="#v0.6.19">0.6.19</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">Ask suggests what to try, makes a site Boost in one click and lets you switch AI right in the chat.</p>
+
+  <div class="feature">
+    <div>
+      <h3>A Boost in one click</h3>
+      <p>Ask no longer opens empty. Make a site distraction-free or calmer with one click: the AI makes a real Boost, says what changed, and Undo or Edit are right there. It can also suggest a setup from your spaces and the sites you keep open.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Switch AI in the chat</h3>
+      <p>The name in Ask's header is now a menu of the AIs you have connected, and it always shows who answers this chat. In ⌘T, every connected AI has its word: gemini, cursor or ollama, then Tab. Agents installed on your computer show in Settings › AI right away.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>You decide for each AI</h3>
+      <p>Arcane now asks about each AI on its own, and Ask and Workbench share the answer. Settings › AI lists who may always receive your requests, with Ask again next to each.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Fixed</h3>
+      <p>Answers now show that the AI is working: dots while it thinks, a caret while it writes. Workbench's More menu shows every agent's name, and agents no longer share a letter.</p>
+    </div>
+  </div>
+
+</section>
+
+<section class="release" id="v0.6.18">
+  <div class="rhead"><h2><a href="#v0.6.18">0.6.18</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">"word ⇥" in the command bar, and site searches by keyword work like in Arc.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Word, then Tab</h3>
+      <p>In ⌘T, a site search's keyword then Tab searches that site; claude or codex then Tab asks Claude Code or Codex; ask or ai asks the AI picked in Settings › AI; page asks about the page you're on; summarize then Return sums the page up. Backspace in the empty field leaves the mode.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Fixed</h3>
+      <p>"kiwi pear", with kiwi a site search's keyword (for example, one brought over from Arc), now searches that site instead of the default search engine.</p>
+    </div>
+  </div>
+</section>
+
+<section class="release" id="v0.6.17">
+  <div class="rhead"><h2><a href="#v0.6.17">0.6.17</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">Answers right in the command bar.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Sums, units, currencies, times</h3>
+      <p>Type 2+2*3, 15% of 240, 5 km in miles, 100 f to c, 100 usd in eur or time in tokyo in ⌘T and the answer shows above the suggestions; Return copies it. Currencies use the European Central Bank's rate of the day, fetched the first time you ask, at most once a day, without cookies. A number or a word on its own is still a search.</p>
+    </div>
+  </div>
+</section>
+
+<section class="release" id="v0.6.16">
+  <div class="rhead"><h2><a href="#v0.6.16">0.6.16</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">Claude Code on your own Claude plan answers ⌘J and Ask.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Claude Code, your plan</h3>
+      <p>Settings › AI now offers Claude Code: ⌘J and Ask answer through the Claude Code you installed and signed in to yourself, on your Pro or Max plan, with no API key. Arcane starts it with every tool off, so it only answers, and never touches its sign-in. If it isn't signed in, Ask says to run claude in Terminal once. Works on macOS and Windows.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Updates show up sooner</h3>
+      <p>Arcane looks for a new version every 20 minutes instead of every hour. On Windows, coding-agent CLIs that need a sandbox say "macOS only for now" in Settings › AI instead of answering nothing.</p>
+    </div>
+  </div>
+</section>
+
+<section class="release" id="v0.6.15">
+  <div class="rhead"><h2><a href="#v0.6.15">0.6.15</a></h2><span class="date">November 21, 2026</span></div>
+  <p class="summary">OpenCode answers Ask again, and what Ask says can be copied.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Fixed</h3>
+      <p>With an OpenCode version that doesn't know the --dir flag, Ask showed "Unrecognized flag: --dir" instead of an answer: any OpenCode version works now. Questions, answers and errors in the Ask panel can be selected and copied.</p>
+    </div>
+  </div>
+</section>
+
+<section class="release" id="v0.6.14">
+  <div class="rhead"><h2><a href="#v0.6.14">0.6.14</a></h2><span class="date">November 20, 2026</span></div>
+  <p class="summary">Arcane comes back after a crash, and Claude Code keeps working through one.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Back after a crash</h3>
+      <p>If Arcane ever crashes, it opens again by itself in a couple of seconds, with your tabs. Not after you quit it, and not again and again if something is badly wrong. Two crashes that happened while agents worked in the browser are fixed.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Claude Code keeps working through a crash</h3>
+      <p>On macOS, Claude Code sessions in the Workbench no longer end when Arcane crashes: they go on working, and when Arcane is back, the Workbench shows the same session with what it did meanwhile. Agents that use Arcane's browser tools from outside wait for it to come back instead of failing.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Connect Claude Desktop</h3>
+      <p>Settings › AI › Connect now has Claude Desktop next to Claude Code and Codex: one click adds Arcane's browser tools to Claude Desktop. Your other settings stay, and a copy of the old file is kept.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Agents pick from dropdowns</h3>
+      <p>Agents can now choose options in the drop-down lists sites use for filters, countries, categories and so on. An agent asked to open a local file gets a clear answer that it can open only web pages, instead of a broken tab.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Straight to the newest version</h3>
+      <p>If a newer version comes out while one is already downloaded, Arcane gets the newest one instead of installing them one by one.</p>
+    </div>
+  </div>
+</section>
+
+<section class="release" id="v0.6.13">
+  <div class="rhead"><h2><a href="#v0.6.13">0.6.13</a></h2><span class="date">November 20, 2026</span></div>
+  <p class="summary">Smaller updates, and agents keep working when Arcane isn't in front.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Smaller updates</h3>
+      <p>Arcane now downloads only what changed since the version you have: about 37 MB instead of 200 MB. If anything doesn't match, it downloads the whole app as before. The update to 0.6.13 itself is still the full one; the next one is small.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Agents keep working in the background</h3>
+      <p>While an agent works in a tab, the page draws as if you were looking at it, even in a background tab or with Arcane covered by another app or minimized: lists, dialogs and date pickers load, and the agent's screenshots work. The tab you're on doesn't change.</p>
+    </div>
+  </div>
+</section>
+
+<section class="release" id="v0.6.12">
+  <div class="rhead"><h2><a href="#v0.6.12">0.6.12</a></h2><span class="date">November 20, 2026</span></div>
+  <p class="summary">git in the Workbench, and site searches work in the command bar again.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Source Control in the Workbench</h3>
+      <p>The branch and the number of changes sit in the top bar. The panel lists the changed files; a click shows the diff side by side. Stage, unstage or discard, commit with a message, switch or create a branch, pull and push, and see the recent commits. With the GitHub CLI installed, see the pull requests and create one.</p>
+    </div>
+    <figure class="shot"><img src="changelog-images/source-control.png" alt="The Workbench with the Source Control panel: two changed files, a side-by-side diff of app.txt" loading="lazy" width="1600" height="1356"></figure>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Fixed</h3>
+      <ul>
+        <li>Site searches (yours, or the ones that came from Arc or Chrome) work in the command bar again: "kiwi pear" searches the site "kiwi" is for, not Google.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="release" id="v0.6.11">
+  <div class="rhead"><h2><a href="#v0.6.11">0.6.11</a></h2><span class="date">November 19, 2026</span></div>
+  <p class="summary">Move in from Google Chrome: bookmarks, open tabs, sign-ins, passwords, history and extensions, a space per Chrome profile.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Import from Google Chrome</h3>
+      <p>File › <b>Import from Chrome…</b> (and the welcome tour, when Arc isn't on your computer). Each Chrome profile becomes a space with its name from Chrome: its bookmarks become pinned tabs and folders, the tabs you had open come over as Today tabs that load only when you open them. Chrome's other profiles get Arcane profiles of their own.</p>
+      <ul>
+        <li>Along with it: sign-ins, saved passwords and cards, history, form entries, addresses, site permissions, site searches, sites' data and Chrome Web Store extensions. Nothing leaves your computer, and Chrome stays as it is.</li>
+        <li>On Windows, Chrome locks its sign-ins to itself, so you sign in to your sites once more there; passwords and cards come over all the same.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="release" id="v0.6.10">
+  <div class="rhead"><h2><a href="#v0.6.10">0.6.10</a></h2><span class="date">November 19, 2026</span></div>
+  <p class="summary">Agents no longer get stuck on a tab in the background, page dialogs are theirs to answer, and Claude Code started in a shell tab is a full Claude Code tab.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Agents answer the page's own dialogs</h3>
+      <p>When a page shows an alert, a confirm, a prompt or "Leave site?", an agent sees it and answers it with the new <b>handle_dialog</b> tool. In "Ask before acting" mode you confirm it first; permission prompts, file pickers and sign-in dialogs stay yours.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Claude Code in a shell tab</h3>
+      <p>Typing <code>claude</code> in a Workbench shell tab (your own alias too) gives it what a Claude Code tab gets: its name and context on the tab, Context Insights, Mission Control, the permission card, and it comes back after a restart in its permission mode. macOS for now.</p>
+      <ul>
+        <li>Terminal tabs move with a drag.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h4>Fixed</h4>
+  <ul class="list fixed">
+    <li>An agent's calls into a tab in the background could hang for many minutes, and every other tool waited too. Now the tab an agent works in stays awake, a page that doesn't answer is an error after 20 seconds, and calls no longer wait in line.</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.6.9">
+  <div class="rhead"><h2><a href="#v0.6.9">0.6.9</a></h2><span class="date">November 19, 2026</span></div>
+  <p class="summary">Answer your agents from any page, see every space in Mission Control, and bring your own AI server.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Your agent asks, you answer from anywhere</h3>
+      <p>When Claude Code in the Workbench needs a permission, a small card shows over whatever page you're on, in any space: which session wants what. <b>Allow</b>, <b>Deny</b> or <b>Always allow</b> right there, or <b>Open</b> to go to its terminal.</p>
+      <ul>
+        <li>The terminal still asks too: whichever you answer first counts, and the card goes away.</li>
+      </ul>
+    </div>
+    <figure class="shot"><img src="changelog-images/agent-ask.png" alt="A card over the start page: Claude Code in the home space wants to run npm test, with Allow, Deny, Always allow and Open" loading="lazy" width="1600" height="1000"></figure>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Mission Control: every space, every session by name</h3>
+      <p>Agents from every space show in one Mission Control, grouped under their space. Each session shows under the name on its Workbench tab (Claude Code's session name, or one you gave it), with the agent and model below and how full its context is.</p>
+      <ul>
+        <li>A chip per space shows only that space's agents; Arcane remembers your choice.</li>
+        <li><b>Context Insights</b> opens from a session's details.</li>
+        <li>OpenCode, Copilot, Cursor and the other agents show too.</li>
+        <li>A session that finished its turn but still runs a build or tests in the background shows as at work, not idle.</li>
+      </ul>
+    </div>
+    <figure class="shot"><img src="changelog-images/mission-spaces.png" alt="Mission Control with two spaces, sessions named Fix the login bug and Write the release notes, each with its context used" loading="lazy" width="1600" height="1000"></figure>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>What's new, before you restart</h3>
+      <p><b>Restart to update</b> now shows the new version's notes first, with <b>Later</b> and <b>Restart now</b>. After an update, this page opens at the new version.</p>
+    </div>
+    <figure class="shot"><img src="changelog-images/update-sheet.png" alt="The update sheet: Arcane is ready, the release notes, Later and Restart now" loading="lazy" width="1600" height="1000"></figure>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Your own AI server, and a question before anything goes online</h3>
+      <p>Settings › AI › <b>Your own server</b> takes any OpenAI-compatible API (a company gateway, Together, vLLM, a server at home) with its address and key, and offers its models. The first time an AI feature or an agent would send something to an AI on the internet, Arcane says where it goes: send this time, always, pick another AI, or turn AI off.</p>
+      <ul>
+        <li><b>Always allow</b> for an agent driving the browser, right in its question.</li>
+        <li>Arcane checks for updates every hour and when your Mac wakes.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Every agent fits the Workbench's top bar</h3>
+      <p>On a small screen the agents that don't fit go into a <b>More</b> menu at the end of the bar, so each one is a click away.</p>
+    </div>
+  </div>
+
+  <h4>Fixed</h4>
+  <ul class="list fixed">
+    <li>A crash when Google Lens searched a page or a PDF. The other features of Chromium that looked for Chrome's own toolbar (reading mode, media casting, cut/copy/paste from menus and more) no longer crash either.</li>
+    <li>Crashes in sharing, offers, side panels and reading mode in a background tab. Arcane's tests now run every menu item and every browser command.</li>
+    <li>The context gauge on a Workbench terminal tab slid down when the context reached 70%.</li>
+    <li>The Workbench's icon was a grey square in the sidebar on the Mac.</li>
+    <li>Mission Control showed only one space's sessions, all called "Claude Code".</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.6.8">
+  <div class="rhead"><h2><a href="#v0.6.8">0.6.8</a></h2><span class="date">November 18, 2026</span></div>
+  <p class="summary">Claude Code tabs come back in the permission mode they were in.</p>
+  <ul class="list">
+    <li>A Claude Code tab that comes back after a restart keeps its permission mode: bypass stays bypass, accept edits stays accept edits.</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.6.7">
+  <div class="rhead"><h2><a href="#v0.6.7">0.6.7</a></h2><span class="date">November 18, 2026</span></div>
+  <p class="summary">Claude Code tabs come back after a restart; fewer crashes.</p>
+  <div class="feature">
+    <div>
+      <h3>Your Claude Code sessions survive an update</h3>
+      <p>Each Claude Code tab in the Workbench opens again where it left off (<code>claude --resume</code>), in the same order and with its name. A tab you closed yourself stays closed.</p>
+    </div>
+  </div>
+  <h4>Fixed</h4>
+  <ul class="list fixed">
+    <li>Crashes on Save address, sending a tab to your devices, sharing, downloads, signing in and the screen reader.</li>
+    <li>Crashes when a space's tab had another profile than its window.</li>
+    <li>A link that arrived while Arcane was starting was lost.</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.6.6">
+  <div class="rhead"><h2><a href="#v0.6.6">0.6.6</a></h2><span class="date">November 18, 2026</span></div>
+  <p class="summary">Context Insights, splits as in Arc, and the Little window in your space.</p>
+  <div class="feature">
+    <div>
+      <h3>Context Insights for Claude Code</h3>
+      <p>See what a session's context holds and where the tokens went: the system prompt, tools, MCP, skills, memory files and messages, how the context grew, and when the prompt cache went cold. Every Claude tab shows how full its context is, and the Workbench's top bar shows your 5-hour and weekly limits. All of it is read on your computer.</p>
+    </div>
+    <figure class="shot"><img src="changelog-images/context-insights.png" alt="Context Insights: the context split into system prompt, tools, MCP, memory files and messages, with usage limits" loading="lazy" width="1600" height="1000"></figure>
+  </div>
+  <ul class="list">
+    <li><b>Splits as in Arc:</b> drop a Today tab on the middle of another to split them; drag a half out to undo.</li>
+    <li>The <b>Little window</b> opens in your last space, with its profile and logins (macOS).</li>
+    <li>A terminal tab takes the Claude Code session's name; double-click to rename it.</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.6.5">
+  <div class="rhead"><h2><a href="#v0.6.5">0.6.5</a></h2><span class="date">November 17, 2026</span></div>
+  <p class="summary">Boosts work like Arc's.</p>
+  <ul class="list">
+    <li>A Boost editor like Arc's: a colour pad, a grid of fonts, size, case, dark mode and your own code.</li>
+    <li>Zap like Arc's: hide one element or all like it, each with its own Undo.</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.6.4">
+  <div class="rhead"><h2><a href="#v0.6.4">0.6.4</a></h2><span class="date">November 17, 2026</span></div>
+  <p class="summary">Boosts, agents that can upload files, and fixes.</p>
+  <ul class="list">
+    <li><b>Boosts:</b> change a site's colours and font, Zap parts of a page, add your own CSS and JavaScript; <b>Improve with Claude</b> writes a boost from what you ask; Arc's boosts come over.</li>
+    <li>Agents can upload files to a site, with Ask, Always or Never per site.</li>
+    <li>Picture in picture with Arc's bar.</li>
+  </ul>
+  <h4>Fixed</h4>
+  <ul class="list fixed">
+    <li>"Search Image with Google" crashed the browser.</li>
+    <li>Tabs come back after a crash, as after quitting.</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.6.3">
+  <div class="rhead"><h2><a href="#v0.6.3">0.6.3</a></h2><span class="date">November 16, 2026</span></div>
+  <ul class="list">
+    <li>Arcane's shortcuts work over any page, even editors that take every key.</li>
+    <li>Picture in picture as in Arc; "Copied link" shows briefly.</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.6.2">
+  <div class="rhead"><h2><a href="#v0.6.2">0.6.2</a></h2><span class="date">November 15, 2026</span></div>
+  <ul class="list">
+    <li>Drag the sidebar's edge to resize it; rename any tab with a double click.</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.6.1">
+  <div class="rhead"><h2><a href="#v0.6.1">0.6.1</a></h2><span class="date">November 15, 2026</span></div>
+  <ul class="list">
+    <li>The command bar finds Settings: type <code>ai</code>, <code>theme</code>, <code>block ads</code>…</li>
+  </ul>
+</section>
+
+<section class="release" id="v0.6.0">
+  <div class="rhead"><h2><a href="#v0.6.0">0.6.0</a></h2><span class="date">November 15, 2026</span></div>
+  <p class="summary">The first Arcane for Windows, and a big update on the Mac.</p>
+  <ul class="list">
+    <li>Arcane for Windows, with Arc import.</li>
+    <li>Full screen like Arc, DevTools inside the window, H.264 video.</li>
+    <li>The rest of Arc comes over: history, form entries, cards, site permissions, the archive, passwords and extensions.</li>
+  </ul>
+  <p class="dl">Older versions are on <a href="https://github.com/Undermove/meridian-browser/releases">GitHub</a>.</p>
+</section>
+
+  </div>
+</div>
+
+</main>
+
+<footer>
+  <p class="big"><a href="./#install">Get <em>Arcane</em></a></p>
+  <p><a href="./">Arcane</a> · <a href="https://github.com/Undermove/meridian-browser/releases">Releases</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/Undermove/meridian-browser/issues">Report a problem</a></p>
+</footer>
+
+<script>
+(() => {
+  const rels = [...document.querySelectorAll('.release')];
+  const links = new Map();
+  for (const line of document.querySelectorAll('.line')) {
+    const rail = document.createElement('nav');
+    rail.className = 'rail';
+    rail.setAttribute('aria-label', 'Releases of ' + line.querySelector('.ln').textContent);
+    for (const r of line.querySelectorAll('.release')) {
+      const a = document.createElement('a');
+      a.href = '#' + r.id;
+      a.textContent = r.id.slice(1);
+      rail.append(a);
+      links.set(r, a);
+    }
+    line.querySelector('.side').append(rail);
+  }
+  // The release being read is the one across a line 35% down the window.
+  let now;
+  const spy = new IntersectionObserver((seen) => {
+    for (const s of seen.filter((s) => s.isIntersecting)) {
+      now?.removeAttribute('aria-current');
+      now = links.get(s.target);
+      now.setAttribute('aria-current', 'true');
+    }
+  }, { rootMargin: '-35% 0px -65% 0px' });
+  for (const r of rels) spy.observe(r);
+
+  // The bar floats where the landing page's does (keep the query equal to its KIN). Elsewhere the
+  // styles lay it flat along the top.
+  const wide = matchMedia('(min-width:901px) and (min-height:560px) and (prefers-reduced-motion:no-preference)');
+  const mode = () => document.documentElement.classList.toggle('kin', wide.matches);
+  mode();
+  wide.addEventListener('change', mode);
+
+  // The bar takes the colours of the world under its middle: the last one that starts above it.
+  // The hero always counts, or a page pulled down past its top would find none.
+  const nav = document.querySelector('.nav');
+  const worlds = [...document.querySelectorAll('.hero, .ticker, .line, body > footer')];
+  const tint = () => {
+    const y = nav.getBoundingClientRect().bottom / 2;
+    const under = worlds.findLast((w, i) => !i || w.getBoundingClientRect().top <= y);
+    nav.className = ('nav ' + (under.className.match(/\bs\d\b/) ?? '')).trim();
+  };
+  tint();
+  addEventListener('scroll', tint, { passive: true });
+  addEventListener('resize', tint);
+
+  const hero = document.querySelector('.hero');
+  const lean = (e) => {
+    const b = hero.getBoundingClientRect();
+    hero.style.setProperty('--px', ((e.clientX - b.left) / b.width - .5).toFixed(3));
+    hero.style.setProperty('--py', ((e.clientY - b.top) / b.height - .5).toFixed(3));
+  };
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) hero.addEventListener('pointermove', lean);
+})();
+</script>
+
+</body>
+</html>

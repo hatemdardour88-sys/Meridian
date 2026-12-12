@@ -1,0 +1,105 @@
+name: Release check
+
+# Every published release, on a clean Mac: install it the way people do (install.sh), check the
+# checksum and the signature and that the in-app updater takes it; if any of that fails, the release
+# goes back to pre-release (so nobody is offered a release that can't install) and an issue opens.
+# Then the E2E suite against the installed app: it reports (an issue) but doesn't change the release,
+# since a shared CI Mac can't run all of it (no display, no keychain, network) and it failed there on
+# every release, putting good releases back to pre-release.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. v0.5.1'
+        required: true
+      tests:
+        description: 'Test files to run (default: all)'
+        required: false
+        default: '*.test.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    permissions:
+      contents: write
+      issues: write
+    runs-on: macos-15
+    # The whole suite on a shared CI Mac, then the failed files again on their own: 45 minutes ran out
+    # on 1.5.11, 1.6.0 and 1.7.0 (the full suite alone takes ~45 minutes on a fast Mac).
+    timeout-minutes: 120
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A release: its own tag. By hand: the tests of the branch it's run from, against that release.
+          ref: ${{ github.event.release.tag_name || github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          package-manager-cache: false
+          node-version: 22
+      - name: Install with install.sh
+        run: |
+          mkdir -p "$RUNNER_TEMP/apps" "$RUNNER_TEMP/curl"
+          # Signed-in API calls: anonymous ones from shared runner addresses hit the rate limit (403).
+          # curl keeps this header to api.github.com, not the asset hosts it's redirected to.
+          printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" > "$RUNNER_TEMP/curl/.curlrc"
+          export CURL_HOME="$RUNNER_TEMP/curl"
+          MERIDIAN_RELEASE_API="https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+            MERIDIAN_INSTALL_DIR="$RUNNER_TEMP/apps" MERIDIAN_NO_OPEN=1 bash docs/install.sh
+          codesign --verify --deep --strict "$RUNNER_TEMP/apps/ARCANE.app"
+          # Apple Developer ID (from 1.0), or the self-signed "Meridian Signing" of historical 0.x releases.
+          req="$(codesign -d -r- "$RUNNER_TEMP/apps/ARCANE.app" 2>&1)"
+          echo "$req" | grep -q 'certificate leaf\[subject.OU\] = "323MYL73WD"' \
+            || echo "$req" | grep -q 'certificate root = H"3c14fc1c2294761dfa79fdb55d0dd53cb819186b"' \
+            || { echo "Not signed with ARCANE Developer ID or legacy Meridian Signing"; exit 1; }
+      - name: The Mac updater takes this release
+        run: |
+          # What the in-app updater checks: SHA256SUMS.txt signed with the release key, listing the
+          # Mac zip. install.sh checks the checksum but not that signature.
+          mkdir -p "$RUNNER_TEMP/rel"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/rel" -p 'SHA256SUMS.txt*' -p 'ARCANE-*-mac-arm64.zip'
+          node chromium/tools/verify_release.mjs "$RUNNER_TEMP/rel/SHA256SUMS.txt" "$RUNNER_TEMP/rel/SHA256SUMS.txt.sig" "$RUNNER_TEMP"/rel/ARCANE-*-mac-arm64.zip
+      - name: Take the release back to pre-release
+        if: failure()
+        run: |
+          gh release edit "$TAG" --prerelease
+          gh issue create --title "Release check failed for $TAG" \
+            --body "It doesn't install, isn't signed, or the updater won't take it: the release was set back to pre-release. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: E2E tests against the installed app
+        id: e2e
+        continue-on-error: true
+        env:
+          E2E_TESTS: ${{ inputs.tests || '*.test.mjs' }}
+          E2E_FAILED: ${{ runner.temp }}/e2e-failed.txt
+        run: |
+          cd chromium/tests
+          [[ "$E2E_TESTS" =~ ^[A-Za-z0-9_.*\ -]+$ ]] || { echo "Unexpected characters in tests" >&2; exit 1; }
+          export MERIDIAN_APP="$RUNNER_TEMP/apps/ARCANE.app/Contents/MacOS/ARCANE"
+          # shellcheck disable=SC2086
+          node ../tools/ci_e2e.mjs $E2E_TESTS
+      # One issue for the shared CI Mac, not one per release: each release adds what still failed
+      # after a second try. The release stays as it is.
+      - name: Report E2E failures
+        if: steps.e2e.outcome == 'failure'
+        run: |
+          TITLE="E2E on the shared CI Mac"
+          {
+            echo "**$TAG** installs and updates (it stays published). Still failing after a second try on the CI Mac, which has no display or keychain: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            sed -e 's/^/- /' "$RUNNER_TEMP/e2e-failed.txt" 2>/dev/null | head -40
+          } > "$RUNNER_TEMP/e2e-report.md"
+          N=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          if [ -n "$N" ]; then
+            gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/e2e-report.md"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/e2e-report.md"
+          fi
