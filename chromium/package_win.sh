@@ -35,11 +35,11 @@ cp "$OUT/mini_installer.exe" "$DIST/$NAME"
 # Mac's SHA256SUMS.txt is made and signed on the Mac), signed with the release key like the
 # Mac's (package.sh): the updater trusts no checksum without that signature. The key is never
 # created here: it is the one in ~/.config/meridian/release-ed25519.pem on the Mac, copied to the
-# same place on this computer (or MERIDIAN_RELEASE_KEY=<file>). Without it the release still
+# same place on this computer (or ARCANE_RELEASE_KEY=<file>). Without it the release still
 # installs by hand, but installed Arcane copies won't update themselves to it.
 rm -f "$DIST/SHA256SUMS-win.txt" "$DIST/SHA256SUMS-win.txt.sig" "$DIST/SHA256SUMS.txt"
 (cd "$DIST" && sha256sum "$NAME" | sed 's/ \*/  /' > SHA256SUMS-win.txt)
-KEY_FILE="${MERIDIAN_RELEASE_KEY:-$HOME/.config/meridian/release-ed25519.pem}"
+KEY_FILE="${ARCANE_RELEASE_KEY:-$HOME/.config/arcane/release-ed25519.pem}"
 if [ -f "$KEY_FILE" ]; then
   # shellcheck disable=SC2016 # a JavaScript program, not shell
   KEY_FILE="$(native_path "$KEY_FILE")" SUMS="$(native_path "$DIST/SHA256SUMS-win.txt")" \
