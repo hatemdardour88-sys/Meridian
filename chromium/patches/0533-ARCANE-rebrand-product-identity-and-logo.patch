@@ -1495,7 +1495,7 @@ index 0000000000..0000000000 100644
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
-@@ -20,11 +20,11 @@
+@@ -20,11 +20,13 @@
  // This build's version (the release tag without "v").
  inline constexpr char kVersion[] = "1.9.0";
  
