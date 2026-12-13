@@ -1495,7 +1495,7 @@ index 0000000000..0000000000 100644
  // Use of this source code is governed by a BSD-style license that can be
  // found in the LICENSE file.
  
-@@ -20,11 +20,13 @@
+@@ -20,11 +20,11 @@
  // This build's version (the release tag without "v").
  inline constexpr char kVersion[] = "1.9.0";
  
@@ -1506,9 +1506,7 @@ index 0000000000..0000000000 100644
 +    "https://api.github.com/repos/hatemdardour88-sys/New/releases/latest";
  
 -// Meridian's release key (Ed25519, raw public key). package.sh signs every
-+// ARCANE release key placeholder (Ed25519, raw public key). Generate a new keypair before
-+// publishing, replace these zero bytes with its raw public key, and keep the private key offline.
-+// package.sh signs every
++// ARCANE release key (Ed25519, raw public key). package.sh signs every
  // release's SHA256SUMS.txt with the private half, kept outside the repo
  // (~/.config/arcane/release-ed25519.pem); the updater trusts no checksum
  // without that signature.
