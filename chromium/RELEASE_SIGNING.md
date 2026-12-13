@@ -1,8 +1,8 @@
 # ARCANE release signing
 
-The updater's release-signing key is deliberately separate from Meridian's. The source currently
-contains a zero-filled public-key placeholder, so automatic updates will not verify until a new
-ARCANE key is generated, its public half is installed in the source, and the browser is rebuilt.
+The updater's release-signing key is deliberately separate from Meridian's. The ARCANE public key
+has been installed in patch 0533. The browser must be rebuilt with this key before signed automatic
+updates can be verified.
 
 ## Generate the key (Windows, Git Bash, macOS, or Linux)
 
@@ -16,8 +16,9 @@ The script writes the private key to `~/.config/arcane/release-ed25519.pem` and 
 32-byte public key. Keep the private key private and backed up securely. Never commit it or send
 it in a chat. The public key is safe to share.
 
-Replace the zero bytes in the ARCANE release-key array in patch 0533 with the printed public key,
-then rebuild Chromium. The Windows packager reads the private key from that path, or from the
+The public key generated for this repository is already installed in patch 0533. Do not replace it
+with another key unless you also update the private key used for release signing and rebuild the
+browser. The Windows packager reads the private key from that path, or from the
 `ARCANE_RELEASE_KEY` environment variable, and refuses to sign if its public half does not match
 the key compiled into the browser.
 
